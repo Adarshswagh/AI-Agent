@@ -1,0 +1,54 @@
+import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
+import { AppLayout } from '../components/layout/AppLayout';
+import { AuthLayout } from '../components/layout/AuthLayout';
+import { LoginPage } from '../pages/auth/LoginPage';
+import { RegisterPage } from '../pages/auth/RegisterPage';
+import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage';
+import { VerifyEmailPage } from '../pages/auth/VerifyEmailPage';
+import { DashboardPage } from '../pages/dashboard/DashboardPage';
+import { WebsitesListPage } from '../pages/websites/WebsitesListPage';
+import { OnboardingPage } from '../pages/websites/OnboardingPage';
+import { WebsiteDetailsPage } from '../pages/websites/WebsiteDetailsPage';
+import { SettingsPage } from '../pages/settings/SettingsPage';
+import { AdminPortalPage } from '../pages/admin/AdminPortalPage';
+import { AnalyticsPage } from '../pages/analytics/AnalyticsPage';
+
+export const router = createBrowserRouter([
+  // Public Auth Routes
+  {
+    element: (
+      <AuthLayout>
+        <Outlet />
+      </AuthLayout>
+    ),
+    children: [
+      { path: '/login', element: <LoginPage /> },
+      { path: '/register', element: <RegisterPage /> },
+      { path: '/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/reset-password', element: <ResetPasswordPage /> },
+      { path: '/verify-email', element: <VerifyEmailPage /> },
+    ],
+  },
+
+  // Protected App Routes
+  {
+    element: <AppLayout />,
+    children: [
+      { path: '/dashboard', element: <DashboardPage /> },
+      { path: '/analytics', element: <AnalyticsPage /> },
+      { path: '/websites', element: <WebsitesListPage /> },
+      { path: '/websites/new', element: <OnboardingPage /> },
+      { path: '/onboarding', element: <OnboardingPage /> },
+      { path: '/websites/:id', element: <WebsiteDetailsPage /> },
+      { path: '/settings', element: <SettingsPage /> },
+      { path: '/admin', element: <AdminPortalPage /> },
+      { path: '/', element: <Navigate to="/dashboard" replace /> },
+    ],
+  },
+
+  {
+    path: '*',
+    element: <Navigate to="/dashboard" replace />,
+  },
+]);

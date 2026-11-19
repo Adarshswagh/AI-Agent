@@ -1,0 +1,392 @@
+// Prisma Schema for WebPilot AI
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum ScanStatus {
+  PENDING
+  QUEUED
+  SCANNING
+  ANALYZING
+  COMPLETED
+  FAILED
+}
+
+enum FieldType {
+  TEXT
+  TEXTAREA
+  NUMBER
+  CURRENCY
+  SELECT
+  MULTI_SELECT
+  CHECKBOX
+  RADIO
+  DATE
+  URL
+  BOOLEAN
+}
+
+model User {
+  id               String                 @id @default(uuid())
+  email            String                 @unique
+  passwordHash     String
+  fullName         String
+  isEmailVerified  Boolean                @default(false)
+  isSuperAdmin     Boolean                @default(false)
+  avatarUrl        String?
+  memberships      OrganizationMember[]
+  refreshTokens    RefreshToken[]
+  verifyTokens     EmailVerificationToken[]
+  resetTokens      PasswordResetToken[]
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  @@index([email])
+}
+
+model Organization {
+  id           String                 @id @default(uuid())
+  name         String
+  slug         String                 @unique
+  billingEmail String?
+  members      OrganizationMember[]
+  websites     Website[]
+  customFields DynamicFieldDefinition[]
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+
+  @@index([slug])
+}
+
+model OrganizationMember {
+  id             String       @id @default(uuid())
+  organizationId String
+  userId         String
+  role           Role         @default(MEMBER)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, userId])
+  @@index([organizationId])
+  @@index([userId])
+}
+
+model Website {
+  id              String               @id @default(uuid())
+  organizationId  String
+  url             String
+  domain          String
+  name            String
+  businessName    String?
+  country         String?
+  description     String?
+  trackingSiteId  String?              @unique
+  scanStatus      ScanStatus           @default(PENDING)
+  isConfigured    Boolean              @default(false)
+  organization    Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  scans           WebsiteScan[]
+  businessProfile BusinessProfile?
+  fieldValues     BusinessFieldValue[]
+  visitors        Visitor[]
+  sessions        Session[]
+  trackingEvents  TrackingEvent[]
+  pageViews       PageView[]
+  eventDefinitions EventDefinition[]
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@index([organizationId])
+  @@index([domain])
+  @@index([trackingSiteId])
+  @@index([scanStatus])
+}
+
+model WebsiteScan {
+  id             String     @id @default(uuid())
+  websiteId      String
+  status         ScanStatus @default(PENDING)
+  crawlDepth     Int        @default(1)
+  pagesCrawled   Int        @default(0)
+  title          String?
+  metaDescription String?
+  language       String?
+  extractedText  String?    @db.Text
+  structuredData Json?
+  aiRawResponse  Json?
+  errorMessage   String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  website        Website    @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  createdAt      DateTime   @default(now())
+
+  @@index([websiteId])
+  @@index([status])
+}
+
+model Industry {
+  id            String                   @id @default(uuid())
+  name          String                   @unique
+  slug          String                   @unique
+  description   String?
+  icon          String?
+  isDefault     Boolean                  @default(true)
+  categories    BusinessCategory[]
+  profiles      BusinessProfile[]
+  defaultFields DynamicFieldDefinition[]
+  createdAt     DateTime                 @default(now())
+
+  @@index([slug])
+}
+
+model BusinessCategory {
+  id          String   @id @default(uuid())
+  industryId  String
+  name        String
+  slug        String
+  description String?
+  industry    Industry @relation(fields: [industryId], references: [id], onDelete: Cascade)
+
+  @@unique([industryId, slug])
+  @@index([industryId])
+}
+
+model BusinessProfile {
+  id                 String    @id @default(uuid())
+  websiteId          String    @unique
+  industryId         String?
+  subIndustry        String?
+  businessType       String?
+  businessDescription String?  @db.Text
+  selectedCategories Json?
+  extractedProducts  Json?
+  extractedServices  Json?
+  targetAudience     String?
+  confidenceScore    Float?
+  aiEvidence         String?   @db.Text
+  isReviewed         Boolean   @default(false)
+  website            Website   @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  industry           Industry? @relation(fields: [industryId], references: [id], onDelete: SetNull)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([websiteId])
+  @@index([industryId])
+}
+
+model DynamicFieldDefinition {
+  id              String               @id @default(uuid())
+  industryId      String?
+  organizationId  String?
+  fieldKey        String
+  fieldLabel      String
+  fieldType       FieldType            @default(TEXT)
+  description     String?
+  isRequired      Boolean              @default(false)
+  defaultValue    String?
+  options         Json?
+  validationRules Json?
+  displayOrder    Int                  @default(0)
+  isActive        Boolean              @default(true)
+  industry        Industry?            @relation(fields: [industryId], references: [id], onDelete: Cascade)
+  organization    Organization?        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fieldValues     BusinessFieldValue[]
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@index([industryId])
+  @@index([organizationId])
+  @@index([fieldKey])
+}
+
+model BusinessFieldValue {
+  id                String                  @id @default(uuid())
+  websiteId         String
+  fieldDefinitionId String?
+  fieldKey          String
+  value             Json
+  website           Website                 @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  fieldDefinition   DynamicFieldDefinition? @relation(fields: [fieldDefinitionId], references: [id], onDelete: SetNull)
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  @@unique([websiteId, fieldKey])
+  @@index([websiteId])
+  @@index([fieldKey])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  token     String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([token])
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([token])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  token     String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([token])
+}
+
+model Visitor {
+  id              String          @id @default(uuid())
+  websiteId       String
+  anonymousId     String
+  firstSeenAt     DateTime        @default(now())
+  lastSeenAt      DateTime        @default(now())
+  firstReferrer   String?
+  firstUtmSource  String?
+  deviceType      String?         // desktop, mobile, tablet
+  browser         String?
+  operatingSystem String?
+  country         String?
+  consentStatus   Boolean         @default(true)
+  externalUserId  String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  website         Website         @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  sessions        Session[]
+  events          TrackingEvent[]
+  pageViews       PageView[]
+
+  @@unique([websiteId, anonymousId])
+  @@index([websiteId])
+  @@index([anonymousId])
+  @@index([lastSeenAt])
+}
+
+model Session {
+  id              String          @id @default(uuid())
+  sessionId       String
+  websiteId       String
+  visitorId       String
+  startedAt       DateTime        @default(now())
+  endedAt         DateTime?
+  lastActivityAt  DateTime        @default(now())
+  landingPage     String?
+  exitPage        String?
+  pageViewCount   Int             @default(0)
+  eventCount      Int             @default(0)
+  durationSeconds Int             @default(0)
+  source          String?         // direct, organic, referral, social, etc.
+  medium          String?
+  campaign        String?
+  referrer        String?
+  deviceType      String?
+  browser         String?
+  operatingSystem String?
+  isBounce        Boolean         @default(true)
+  status          String          @default("ACTIVE")
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  website         Website         @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  visitor         Visitor         @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  events          TrackingEvent[]
+  pageViews       PageView[]
+
+  @@unique([websiteId, sessionId])
+  @@index([websiteId])
+  @@index([visitorId])
+  @@index([startedAt])
+  @@index([lastActivityAt])
+}
+
+model TrackingEvent {
+  id              String          @id @default(uuid())
+  eventId         String          @unique
+  websiteId       String
+  visitorId       String
+  sessionId       String?
+  eventName       String
+  eventCategory   String?
+  eventProperties Json?
+  pageUrl         String
+  pageTitle       String?
+  referrer        String?
+  timestamp       DateTime
+  receivedAt      DateTime        @default(now())
+  website         Website         @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  visitor         Visitor         @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  session         Session?        @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([websiteId])
+  @@index([visitorId])
+  @@index([sessionId])
+  @@index([eventName])
+  @@index([timestamp])
+}
+
+model PageView {
+  id              String          @id @default(uuid())
+  websiteId       String
+  visitorId       String
+  sessionId       String?
+  pageUrl         String
+  pageTitle       String?
+  referrer        String?
+  durationSeconds Int             @default(0)
+  timestamp       DateTime        @default(now())
+  website         Website         @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  visitor         Visitor         @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  session         Session?        @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([websiteId])
+  @@index([visitorId])
+  @@index([sessionId])
+  @@index([pageUrl])
+  @@index([timestamp])
+}
+
+model EventDefinition {
+  id            String          @id @default(uuid())
+  websiteId     String
+  eventName     String
+  eventCategory String          @default("CUSTOM")
+  description   String?
+  isConversion  Boolean         @default(false)
+  isActive      Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  website       Website         @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([websiteId, eventName])
+  @@index([websiteId])
+}

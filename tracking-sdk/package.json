@@ -1,0 +1,26 @@
+{
+  "name": "@webpilot/tracking-sdk",
+  "version": "1.0.0",
+  "description": "Lightweight, privacy-first analytics and behavioral tracking SDK for WebPilot AI",
+  "main": "dist/webpilot.umd.js",
+  "module": "dist/webpilot.es.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite build --watch"
+  },
+  "keywords": [
+    "analytics",
+    "tracking",
+    "webpilot",
+    "ai-agent",
+    "telemetry"
+  ],
+  "author": "WebPilot AI Team",
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.1"
+  }
+}
+
