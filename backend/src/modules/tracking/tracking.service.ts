@@ -40,6 +40,18 @@ export class TrackingService {
     const eventDate = new Date(dto.timestamp);
     const validDate = isNaN(eventDate.getTime()) ? new Date() : eventDate;
 
+    const identifiedId =
+      dto.eventName === 'identify' && dto.eventProperties
+        ? (() => {
+            const props = dto.eventProperties as Record<string, unknown>;
+            const name = typeof props.name === 'string' ? props.name.trim() : '';
+            const email = typeof props.email === 'string' ? props.email.trim() : '';
+            const ext = typeof props.external_user_id === 'string' ? props.external_user_id.trim() : '';
+            if (name && email && !ext.includes(name)) return `${name} (${email})`;
+            return ext || email || name || undefined;
+          })()
+        : undefined;
+
     // 1. Upsert Visitor
     const visitor = await prisma.visitor.upsert({
       where: {
@@ -58,12 +70,14 @@ export class TrackingService {
         deviceType: dto.deviceType || 'desktop',
         browser: dto.browser || 'Unknown',
         operatingSystem: dto.os || 'Unknown',
+        externalUserId: identifiedId || null,
       },
       update: {
         lastSeenAt: validDate,
         deviceType: dto.deviceType || undefined,
         browser: dto.browser || undefined,
         operatingSystem: dto.os || undefined,
+        ...(identifiedId ? { externalUserId: identifiedId } : {}),
       },
     });
 

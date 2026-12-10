@@ -238,6 +238,26 @@ export const AnalyticsPage: React.FC = () => {
     return `${mins}m ${rem}s`;
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const getVisitorDisplay = (v: any) => {
+    const cleanHex = (v?.anonymousId || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase() || '0000';
+    const shortCode = `#${cleanHex}`;
+    if (v?.externalUserId) {
+      return {
+        title: v.externalUserId,
+        subtitle: `Visitor ${shortCode}`,
+        initials: v.externalUserId.slice(0, 2).toUpperCase(),
+        isIdentified: true,
+      };
+    }
+    return {
+      title: `Visitor ${shortCode}`,
+      subtitle: (v?.anonymousId || '').slice(0, 18) + '...',
+      initials: cleanHex.slice(0, 2),
+      isIdentified: false,
+    };
+  };
+
   return (
     <div className="space-y-6 text-left">
       {/* Top Toolbar */}
@@ -616,6 +636,7 @@ export const AnalyticsPage: React.FC = () => {
                         const q = visitorSearch.toLowerCase();
                         return (
                           v.anonymousId?.toLowerCase().includes(q) ||
+                          v.externalUserId?.toLowerCase().includes(q) ||
                           v.deviceType?.toLowerCase().includes(q) ||
                           v.browser?.toLowerCase().includes(q) ||
                           v.operatingSystem?.toLowerCase().includes(q) ||
@@ -637,6 +658,7 @@ export const AnalyticsPage: React.FC = () => {
 
                       return filtered.map((v) => {
                         const DevIcon = v.deviceType === 'mobile' ? Smartphone : v.deviceType === 'tablet' ? Tablet : Laptop;
+                        const display = getVisitorDisplay(v);
                         return (
                           <tr
                             key={v.id}
@@ -645,12 +667,29 @@ export const AnalyticsPage: React.FC = () => {
                           >
                             <td className="py-3 px-4">
                               <div className="flex items-center gap-2.5">
-                                <div className="h-7 w-7 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center font-semibold font-mono text-[11px] shrink-0">
-                                  {v.anonymousId.slice(0, 2).toUpperCase()}
+                                <div
+                                  className={cn(
+                                    'h-7 w-7 rounded-md flex items-center justify-center font-semibold font-mono text-[11px] shrink-0',
+                                    display.isIdentified
+                                      ? 'bg-blue-600 text-white'
+                                      : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200'
+                                  )}
+                                >
+                                  {display.initials}
                                 </div>
-                                <span className="font-mono font-medium text-zinc-900 dark:text-white truncate max-w-[180px]">
-                                  {v.anonymousId}
-                                </span>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-medium text-zinc-900 dark:text-white truncate max-w-[200px]">
+                                      {display.title}
+                                    </span>
+                                    {display.isIdentified && (
+                                      <Badge variant="info" size="sm">Identified</Badge>
+                                    )}
+                                  </div>
+                                  <span className="font-mono text-[10px] text-zinc-500 block truncate max-w-[180px]">
+                                    {display.subtitle}
+                                  </span>
+                                </div>
                               </div>
                             </td>
                             <td className="py-3 px-4 text-zinc-700 dark:text-zinc-300">
@@ -1388,8 +1427,12 @@ export const AnalyticsPage: React.FC = () => {
       <Modal
         isOpen={!!inspectingVisitor}
         onClose={() => setInspectingVisitor(null)}
-        title={`Visitor: ${inspectingVisitor?.anonymousId || ''}`}
-        description="Session history and chronological event activity."
+        title={inspectingVisitor ? getVisitorDisplay(inspectingVisitor).title : 'Visitor'}
+        description={
+          inspectingVisitor
+            ? `ID: ${inspectingVisitor.anonymousId} • Session history and event stream`
+            : 'Session history and chronological event activity.'
+        }
         maxWidth="2xl"
       >
         {inspectingVisitor && (

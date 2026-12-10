@@ -345,6 +345,7 @@ export class AnalyticsService {
     return visitors.map((v) => ({
       id: v.id,
       anonymousId: v.anonymousId,
+      externalUserId: v.externalUserId || null,
       firstSeenAt: v.firstSeenAt,
       lastSeenAt: v.lastSeenAt,
       deviceType: v.deviceType || 'desktop',

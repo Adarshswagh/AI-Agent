@@ -67,10 +67,20 @@ class WebPilotSDK {
     this.collector.trackPageView(title, url);
   }
 
-  public identify(options: { user_id: string }): void {
+  public identify(options: { user_id?: string; email?: string; name?: string }): void {
     if (!this.assertInitialized()) return;
-    this.visitorMgr.identify(options.user_id);
-    this.track('identify', { external_user_id: options.user_id });
+    const resolvedId =
+      options.name && options.email
+        ? `${options.name} (${options.email})`
+        : options.email || options.name || options.user_id || '';
+    if (!resolvedId) return;
+
+    this.visitorMgr.identify(resolvedId);
+    this.track('identify', {
+      external_user_id: resolvedId,
+      email: options.email,
+      name: options.name,
+    });
   }
 
   public setConsent(options: { analytics: boolean }): void {
