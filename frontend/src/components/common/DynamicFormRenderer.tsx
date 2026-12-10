@@ -75,15 +75,15 @@ export const DynamicFormRenderer: React.FC<DynamicFormRendererProps> = ({
   };
 
   return (
-    <div className="space-y-6 text-left">
-      <div className="flex items-center justify-between">
+    <div className="space-y-5 text-left">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h4 className="text-sm font-bold text-white flex items-center gap-2">
-            <Tag className="h-4 w-4 text-blue-400" />
-            <span>Dynamic Industry Attributes</span>
+          <h4 className="text-sm font-semibold text-zinc-900 dark:text-white flex items-center gap-2">
+            <Tag className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+            <span>Business Attributes</span>
           </h4>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Schema attributes tailored automatically for this business vertical.
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+            Schema fields tailored to your business industry.
           </p>
         </div>
 
@@ -95,14 +95,16 @@ export const DynamicFormRenderer: React.FC<DynamicFormRendererProps> = ({
             onClick={() => setIsModalOpen(true)}
             leftIcon={<Plus className="h-3.5 w-3.5" />}
           >
-            Add Custom Field
+            Add custom field
           </Button>
         )}
       </div>
 
       {fields.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-800 p-8 text-center">
-          <p className="text-xs text-slate-500">No dynamic fields generated yet. Add your first custom attribute.</p>
+        <div className="rounded-lg border border-dashed border-zinc-200 dark:border-zinc-800 p-8 text-center">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            No attributes defined yet. Add your first custom field above.
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -113,11 +115,11 @@ export const DynamicFormRenderer: React.FC<DynamicFormRendererProps> = ({
             return (
               <div
                 key={field.fieldKey}
-                className="relative rounded-xl border border-slate-800/80 bg-slate-900/40 p-4 space-y-2 group"
+                className="relative rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-4 space-y-2 group"
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-200">{field.fieldLabel}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100">{field.fieldLabel}</span>
                     {field.isRequired && <Badge variant="danger" size="sm">Required</Badge>}
                     <Badge variant="outline" size="sm">{field.fieldType}</Badge>
                   </div>
@@ -127,16 +129,15 @@ export const DynamicFormRenderer: React.FC<DynamicFormRendererProps> = ({
                       type="button"
                       onClick={() => onDeleteCustomField(field.id!)}
                       title="Delete custom field"
-                      className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-rose-400 transition-opacity p-1 cursor-pointer"
+                      className="sm:opacity-0 sm:group-hover:opacity-100 text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 transition-opacity p-1 cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   )}
                 </div>
 
-                {field.description && <p className="text-[11px] text-slate-400">{field.description}</p>}
+                {field.description && <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{field.description}</p>}
 
-                {/* Input Controls Based on Field Type */}
                 {field.fieldType === 'TEXT' && (
                   <Input
                     disabled={readOnly}
@@ -210,16 +211,16 @@ export const DynamicFormRenderer: React.FC<DynamicFormRendererProps> = ({
                 )}
 
                 {(field.fieldType === 'CHECKBOX' || field.fieldType === 'BOOLEAN') && (
-                  <label className="flex items-center gap-2.5 pt-1 text-xs text-slate-300 cursor-pointer">
+                  <label className="flex items-center gap-2 pt-1 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
                     <input
                       type="checkbox"
                       disabled={readOnly}
                       checked={Boolean(currentVal)}
                       onChange={(e) => onChange(field.fieldKey, e.target.checked)}
-                      className="rounded border-slate-700 bg-slate-900 text-blue-600 focus:ring-0"
+                      className="rounded border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-blue-600 focus:ring-0"
                     />
                     <span className="flex items-center gap-1.5 font-medium">
-                      <CheckSquare className="h-3.5 w-3.5 text-blue-400" />
+                      <CheckSquare className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
                       <span>{field.fieldLabel} Active</span>
                     </span>
                   </label>
@@ -230,12 +231,11 @@ export const DynamicFormRenderer: React.FC<DynamicFormRendererProps> = ({
         </div>
       )}
 
-      {/* Add Custom Field Modal */}
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title="Create Custom Dynamic Field"
-        description="Add a tenant-scoped attribute to extend your business data model."
+        title="Add custom field"
+        description="Extend your business configuration schema with a custom attribute."
       >
         <form onSubmit={handleCreateCustomField} className="space-y-4">
           <Input
@@ -248,7 +248,7 @@ export const DynamicFormRenderer: React.FC<DynamicFormRendererProps> = ({
 
           <Input
             label="Field Key (Optional)"
-            placeholder="auto-generated from label if blank"
+            placeholder="Auto-generated from label if blank"
             value={newFieldKey}
             onChange={(e) => setNewFieldKey(e.target.value)}
           />
@@ -269,20 +269,20 @@ export const DynamicFormRenderer: React.FC<DynamicFormRendererProps> = ({
           />
 
           <Input
-            label="Description / Helper Text"
-            placeholder="Helpful guidance for the field"
+            label="Helper Text (Optional)"
+            placeholder="Helpful guidance for this field"
             value={newFieldDesc}
             onChange={(e) => setNewFieldDesc(e.target.value)}
           />
 
-          <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
             <input
               type="checkbox"
               checked={newFieldRequired}
               onChange={(e) => setNewFieldRequired(e.target.checked)}
-              className="rounded border-slate-700 bg-slate-900 text-blue-600 focus:ring-0"
+              className="rounded border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-blue-600 focus:ring-0"
             />
-            <span>Mark field as required</span>
+            <span>Required field</span>
           </label>
 
           <div className="flex justify-end gap-2 pt-2">
@@ -290,7 +290,7 @@ export const DynamicFormRenderer: React.FC<DynamicFormRendererProps> = ({
               Cancel
             </Button>
             <Button type="submit" isLoading={isSubmitting}>
-              Add Field
+              Add field
             </Button>
           </div>
         </form>
@@ -298,4 +298,3 @@ export const DynamicFormRenderer: React.FC<DynamicFormRendererProps> = ({
     </div>
   );
 };
-

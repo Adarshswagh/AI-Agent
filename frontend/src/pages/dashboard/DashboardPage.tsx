@@ -54,7 +54,7 @@ export const DashboardPage: React.FC = () => {
       ]);
       setStats(statsRes.data.data);
       setWebsites(listRes.data.data);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load dashboard data.');
     } finally {
       setLoading(false);
@@ -68,7 +68,7 @@ export const DashboardPage: React.FC = () => {
   const handleTriggerScan = async (websiteId: string) => {
     try {
       await apiClient.post(`/api/scanner/${websiteId}/scan`);
-      toast.success('Website scan initiated!');
+      toast.success('Website scan initiated');
       loadData();
     } catch {
       toast.error('Failed to trigger scan.');
@@ -80,9 +80,9 @@ export const DashboardPage: React.FC = () => {
       case 'COMPLETED':
         return <Badge variant="success">Completed</Badge>;
       case 'SCANNING':
-        return <Badge variant="info">Scanning...</Badge>;
+        return <Badge variant="info">Scanning</Badge>;
       case 'ANALYZING':
-        return <Badge variant="purple">AI Analyzing...</Badge>;
+        return <Badge variant="purple">Analyzing</Badge>;
       case 'QUEUED':
         return <Badge variant="warning">Queued</Badge>;
       case 'FAILED':
@@ -93,13 +93,15 @@ export const DashboardPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8 text-left">
-      {/* Top Welcome & Actions Header */}
+    <div className="space-y-6 text-left">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-white">Workspace Overview</h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Real-time multi-tenant analytics, crawling pipelines, and AI business profiles.
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
+            Workspace Overview
+          </h1>
+          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+            Monitor registered websites, scan pipelines, and business configurations.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -107,64 +109,72 @@ export const DashboardPage: React.FC = () => {
             Refresh
           </Button>
           <Button size="sm" onClick={() => navigate('/websites/new')} leftIcon={<Plus className="h-3.5 w-3.5" />}>
-            Register Website
+            Add Website
           </Button>
         </div>
       </div>
 
-      {/* Metric Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-5 flex items-center justify-between bg-slate-900/50">
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <Card className="p-4 flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Websites</p>
-            <h3 className="text-2xl font-bold text-white mt-1">{stats?.totalWebsites ?? 0}</h3>
+            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Total Websites</p>
+            <h3 className="text-2xl font-semibold text-zinc-900 dark:text-white mt-1 tabular-nums">
+              {stats?.totalWebsites ?? 0}
+            </h3>
           </div>
-          <div className="h-11 w-11 rounded-xl bg-blue-600/15 border border-blue-500/20 flex items-center justify-center text-blue-400">
-            <Globe className="h-5 w-5" />
+          <div className="h-9 w-9 rounded-lg bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-600 dark:text-zinc-300 shrink-0">
+            <Globe className="h-4 w-4" />
           </div>
         </Card>
 
-        <Card className="p-5 flex items-center justify-between bg-slate-900/50">
+        <Card className="p-4 flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Completed Scans</p>
-            <h3 className="text-2xl font-bold text-emerald-400 mt-1">{stats?.completedScans ?? 0}</h3>
+            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Completed Scans</p>
+            <h3 className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+              {stats?.completedScans ?? 0}
+            </h3>
           </div>
-          <div className="h-11 w-11 rounded-xl bg-emerald-600/15 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-            <CheckCircle2 className="h-5 w-5" />
+          <div className="h-9 w-9 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+            <CheckCircle2 className="h-4 w-4" />
           </div>
         </Card>
 
-        <Card className="p-5 flex items-center justify-between bg-slate-900/50">
+        <Card className="p-4 flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">In Progress / Pending</p>
-            <h3 className="text-2xl font-bold text-amber-400 mt-1">{stats?.pendingScans ?? 0}</h3>
+            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Pending Scans</p>
+            <h3 className="text-2xl font-semibold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
+              {stats?.pendingScans ?? 0}
+            </h3>
           </div>
-          <div className="h-11 w-11 rounded-xl bg-amber-600/15 border border-amber-500/20 flex items-center justify-center text-amber-400">
-            <Clock className="h-5 w-5" />
+          <div className="h-9 w-9 rounded-lg bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+            <Clock className="h-4 w-4" />
           </div>
         </Card>
 
-        <Card className="p-5 flex items-center justify-between bg-slate-900/50">
+        <Card className="p-4 flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Configured Businesses</p>
-            <h3 className="text-2xl font-bold text-purple-400 mt-1">{stats?.configuredBusinesses ?? 0}</h3>
+            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Configured</p>
+            <h3 className="text-2xl font-semibold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">
+              {stats?.configuredBusinesses ?? 0}
+            </h3>
           </div>
-          <div className="h-11 w-11 rounded-xl bg-purple-600/15 border border-purple-500/20 flex items-center justify-center text-purple-400">
-            <Briefcase className="h-5 w-5" />
+          <div className="h-9 w-9 rounded-lg bg-blue-50 dark:bg-blue-500/10 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+            <Briefcase className="h-4 w-4" />
           </div>
         </Card>
       </div>
 
-      {/* Website Directory Section */}
-      <Card className="border-slate-800/80">
-        <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-800">
+      {/* Websites Table Card */}
+      <Card>
+        <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 border-b border-zinc-200 dark:border-zinc-800">
           <div>
             <CardTitle>Registered Websites</CardTitle>
-            <CardDescription>All business web properties managed in this organization.</CardDescription>
+            <CardDescription>Web properties belonging to your current organization.</CardDescription>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="w-56">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full md:w-auto">
+            <div className="w-full sm:w-56">
               <Input
                 placeholder="Search websites..."
                 value={search}
@@ -173,94 +183,94 @@ export const DashboardPage: React.FC = () => {
               />
             </div>
 
-            <div className="flex items-center gap-1.5 border border-slate-800 rounded-lg px-2 py-1 bg-slate-900 text-xs text-slate-300">
-              <Filter className="h-3 w-3 text-slate-400" />
+            <div className="flex items-center gap-1.5 border border-zinc-200 dark:border-zinc-800 rounded-md px-2.5 h-9 bg-white dark:bg-zinc-950 text-xs text-zinc-700 dark:text-zinc-200">
+              <Filter className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="bg-transparent text-xs text-slate-200 focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none cursor-pointer w-full"
               >
-                <option value="" className="bg-slate-900">All Statuses</option>
-                <option value="COMPLETED" className="bg-slate-900">Completed</option>
-                <option value="SCANNING" className="bg-slate-900">Scanning</option>
-                <option value="ANALYZING" className="bg-slate-900">Analyzing</option>
-                <option value="PENDING" className="bg-slate-900">Pending</option>
-                <option value="FAILED" className="bg-slate-900">Failed</option>
+                <option value="" className="bg-white dark:bg-zinc-900">All statuses</option>
+                <option value="COMPLETED" className="bg-white dark:bg-zinc-900">Completed</option>
+                <option value="SCANNING" className="bg-white dark:bg-zinc-900">Scanning</option>
+                <option value="ANALYZING" className="bg-white dark:bg-zinc-900">Analyzing</option>
+                <option value="PENDING" className="bg-white dark:bg-zinc-900">Pending</option>
+                <option value="FAILED" className="bg-white dark:bg-zinc-900">Failed</option>
               </select>
             </div>
           </div>
         </CardHeader>
 
-        <CardContent className="pt-4">
+        <CardContent className="pt-2">
           {loading ? (
-            <div className="py-12 flex justify-center text-slate-400 text-xs">
-              <div className="h-6 w-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mr-2" />
+            <div className="py-12 flex items-center justify-center text-zinc-500 dark:text-zinc-400 text-xs">
+              <div className="h-5 w-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mr-2.5" />
               <span>Loading websites...</span>
             </div>
           ) : websites.length === 0 ? (
-            <div className="py-16 text-center space-y-4">
-              <div className="h-12 w-12 rounded-full bg-slate-800 flex items-center justify-center mx-auto text-slate-400">
-                <Globe className="h-6 w-6" />
+            <div className="py-14 text-center space-y-3">
+              <div className="h-10 w-10 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center mx-auto text-zinc-500">
+                <Globe className="h-5 w-5" />
               </div>
               <div className="space-y-1">
-                <h4 className="text-base font-semibold text-white">No websites registered yet</h4>
-                <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                  Add your business website to begin automated crawler discovery and dynamic AI profile generation.
+                <h4 className="text-sm font-semibold text-zinc-900 dark:text-white">No websites registered</h4>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto">
+                  Register a website to inspect its structure, classify its industry, and enable visitor tracking.
                 </p>
               </div>
-              <Button size="sm" onClick={() => navigate('/websites/new')} leftIcon={<Plus className="h-4 w-4" />}>
-                Register Your First Website
+              <Button size="sm" onClick={() => navigate('/websites/new')} leftIcon={<Plus className="h-3.5 w-3.5" />}>
+                Add your first website
               </Button>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+            <div className="overflow-x-auto -mx-4 sm:mx-0">
+              <table className="w-full min-w-[680px] text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-800/80 text-[11px] uppercase font-bold text-slate-400 tracking-wider">
+                  <tr className="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                     <th className="py-3 px-4">Website</th>
                     <th className="py-3 px-4">Industry</th>
                     <th className="py-3 px-4">Scan Status</th>
                     <th className="py-3 px-4">Configuration</th>
-                    <th className="py-3 px-4">Created Date</th>
+                    <th className="py-3 px-4">Created</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/40 text-xs">
+                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80 text-xs">
                   {websites.map((w) => (
-                    <tr key={w.id} className="hover:bg-slate-800/20 transition-colors">
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-white">{w.name}</div>
+                    <tr key={w.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
+                      <td className="py-3 px-4">
+                        <div className="font-medium text-zinc-900 dark:text-white">{w.name}</div>
                         <a
                           href={w.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[11px] text-slate-400 hover:text-blue-400 inline-flex items-center gap-1 mt-0.5"
+                          className="text-[11px] text-zinc-500 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 inline-flex items-center gap-1 mt-0.5"
                         >
                           <span>{w.domain}</span>
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       </td>
 
-                      <td className="py-3.5 px-4">
-                        <span className="text-slate-300 font-medium">
-                          {w.businessProfile?.industry?.name || 'Pending Detection'}
+                      <td className="py-3 px-4">
+                        <span className="text-zinc-700 dark:text-zinc-300 font-medium">
+                          {w.businessProfile?.industry?.name || 'Pending'}
                         </span>
                         {w.businessProfile?.subIndustry && (
-                          <p className="text-[10px] text-slate-500">{w.businessProfile.subIndustry}</p>
+                          <p className="text-[11px] text-zinc-500">{w.businessProfile.subIndustry}</p>
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4">{getScanBadge(w.scanStatus)}</td>
+                      <td className="py-3 px-4">{getScanBadge(w.scanStatus)}</td>
 
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-4">
                         {w.isConfigured ? (
                           <Badge variant="success">Finalized</Badge>
                         ) : (
-                          <Badge variant="outline">Draft / Needs Setup</Badge>
+                          <Badge variant="outline">Draft</Badge>
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4 text-slate-400">
+                      <td className="py-3 px-4 text-zinc-500 dark:text-zinc-400 tabular-nums">
                         {new Date(w.createdAt).toLocaleDateString(undefined, {
                           month: 'short',
                           day: 'numeric',
@@ -268,9 +278,9 @@ export const DashboardPage: React.FC = () => {
                         })}
                       </td>
 
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          {w.scanStatus === 'PENDING' || w.scanStatus === 'FAILED' ? (
+                          {(w.scanStatus === 'PENDING' || w.scanStatus === 'FAILED') && (
                             <Button
                               variant="outline"
                               size="sm"
@@ -279,7 +289,7 @@ export const DashboardPage: React.FC = () => {
                             >
                               Scan
                             </Button>
-                          ) : null}
+                          )}
 
                           <Link to={`/websites/${w.id}`}>
                             <Button variant="ghost" size="sm" rightIcon={<ChevronRight className="h-3.5 w-3.5" />}>

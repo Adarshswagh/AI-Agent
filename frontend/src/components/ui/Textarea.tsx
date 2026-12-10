@@ -14,9 +14,9 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <div className="w-full space-y-1.5 text-left">
         {label && (
-          <label htmlFor={generatedId} className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+          <label htmlFor={generatedId} className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
             {label}
-            {props.required && <span className="ml-1 text-rose-400">*</span>}
+            {props.required && <span className="ml-1 text-rose-500">*</span>}
           </label>
         )}
         <textarea
@@ -24,18 +24,20 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           ref={ref}
           rows={rows}
           className={cn(
-            'w-full rounded-lg border bg-slate-900/90 p-3 text-sm text-slate-100 placeholder:text-slate-500 shadow-inner transition-colors duration-150',
-            'focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500',
+            'w-full rounded-md border bg-white dark:bg-zinc-950 p-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 transition-colors duration-150',
+            'focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600',
             'disabled:cursor-not-allowed disabled:opacity-50',
-            error ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500' : 'border-slate-800 hover:border-slate-700',
+            error
+              ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500'
+              : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700',
             className
           )}
           {...props}
         />
         {error ? (
-          <p className="text-xs text-rose-400 font-medium">{error}</p>
+          <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">{error}</p>
         ) : helperText ? (
-          <p className="text-xs text-slate-500">{helperText}</p>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">{helperText}</p>
         ) : null}
       </div>
     );
@@ -43,4 +45,3 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
 );
 
 Textarea.displayName = 'Textarea';
-

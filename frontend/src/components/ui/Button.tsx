@@ -26,26 +26,27 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      'inline-flex items-center justify-center font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 disabled:pointer-events-none disabled:opacity-50 select-none cursor-pointer';
+      'inline-flex items-center justify-center font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-zinc-950 disabled:pointer-events-none disabled:opacity-50 select-none cursor-pointer whitespace-nowrap';
 
     const variants = {
       primary:
-        'bg-blue-600 text-white hover:bg-blue-500 active:bg-blue-700 shadow-md shadow-blue-900/30 border border-blue-500/20',
+        'bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800 border border-blue-600 shadow-2xs',
       secondary:
-        'bg-slate-800 text-slate-100 hover:bg-slate-700 active:bg-slate-800/80 border border-slate-700 shadow-sm',
+        'bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-700 border border-zinc-200 dark:border-zinc-700',
       outline:
-        'bg-transparent border border-slate-700 text-slate-200 hover:bg-slate-800/60 hover:text-white active:bg-slate-800',
+        'bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-white shadow-2xs',
       danger:
-        'bg-rose-600 text-white hover:bg-rose-500 active:bg-rose-700 shadow-md shadow-rose-900/30 border border-rose-500/20',
-      ghost: 'bg-transparent text-slate-300 hover:bg-slate-800/70 hover:text-white',
-      link: 'bg-transparent text-blue-400 hover:text-blue-300 underline-offset-4 hover:underline p-0 h-auto',
+        'bg-rose-600 text-white hover:bg-rose-700 active:bg-rose-800 border border-rose-600 shadow-2xs',
+      ghost:
+        'bg-transparent text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100',
+      link: 'bg-transparent text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 underline-offset-4 hover:underline p-0 h-auto',
     };
 
     const sizes = {
-      sm: 'h-8 px-3 text-xs rounded-lg gap-1.5',
-      md: 'h-10 px-4 text-sm rounded-lg gap-2',
-      lg: 'h-12 px-6 text-base rounded-xl gap-2.5',
-      icon: 'h-10 w-10 p-0 rounded-lg',
+      sm: 'h-8 px-3 text-xs rounded-md gap-1.5',
+      md: 'h-9 px-4 text-sm rounded-md gap-2',
+      lg: 'h-11 px-5 text-sm rounded-lg gap-2',
+      icon: 'h-9 w-9 p-0 rounded-md',
     };
 
     return (
@@ -65,4 +66,3 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 );
 
 Button.displayName = 'Button';
-

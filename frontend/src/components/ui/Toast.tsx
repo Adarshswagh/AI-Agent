@@ -31,7 +31,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     (message: string, type: ToastType = 'info') => {
       const id = `${Date.now()}-${Math.random()}`;
       setToasts((prev) => [...prev, { id, message, type }]);
-      setTimeout(() => removeToast(id), 5000);
+      setTimeout(() => removeToast(id), 4500);
     },
     [removeToast]
   );
@@ -44,40 +44,41 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   return (
     <ToastContext.Provider value={{ showToast, success, error, warning, info }}>
       {children}
-      <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none">
+      <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-50 flex flex-col gap-2 sm:w-96 pointer-events-none">
         <AnimatePresence>
           {toasts.map((toast) => {
             const icons = {
-              success: <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />,
-              warning: <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0" />,
-              error: <AlertCircle className="h-5 w-5 text-rose-400 shrink-0" />,
-              info: <Info className="h-5 w-5 text-blue-400 shrink-0" />,
+              success: <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />,
+              warning: <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />,
+              error: <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />,
+              info: <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />,
             };
 
             const borderColors = {
-              success: 'border-emerald-500/30 bg-emerald-950/80 text-emerald-100',
-              warning: 'border-amber-500/30 bg-amber-950/80 text-amber-100',
-              error: 'border-rose-500/30 bg-rose-950/80 text-rose-100',
-              info: 'border-blue-500/30 bg-slate-900/95 text-slate-100',
+              success: 'border-emerald-200 dark:border-emerald-500/30 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100',
+              warning: 'border-amber-200 dark:border-amber-500/30 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100',
+              error: 'border-rose-200 dark:border-rose-500/30 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100',
+              info: 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100',
             };
 
             return (
               <motion.div
                 key={toast.id}
-                initial={{ opacity: 0, y: 20, scale: 0.95 }}
+                initial={{ opacity: 0, y: 12, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.15 } }}
-                className={`pointer-events-auto flex items-center justify-between gap-3 p-4 rounded-xl border shadow-2xl backdrop-blur-md ${borderColors[toast.type]}`}
+                exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
+                className={`pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-lg border shadow-lg ${borderColors[toast.type]}`}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
                   {icons[toast.type]}
-                  <p className="text-sm font-medium leading-snug">{toast.message}</p>
+                  <p className="text-xs sm:text-sm font-medium leading-snug break-words">{toast.message}</p>
                 </div>
                 <button
                   onClick={() => removeToast(toast.id)}
-                  className="rounded-lg p-1 text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+                  aria-label="Dismiss notification"
+                  className="rounded-md p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-3.5 w-3.5" />
                 </button>
               </motion.div>
             );
@@ -95,4 +96,3 @@ export const useToast = () => {
   }
   return ctx;
 };
-

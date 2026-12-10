@@ -49,31 +49,32 @@ export const Modal: React.FC<ModalProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm"
+            className="fixed inset-0 bg-zinc-950/60 backdrop-blur-xs"
           />
 
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 10 }}
+            initial={{ opacity: 0, scale: 0.98, y: 6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            transition={{ duration: 0.2 }}
+            exit={{ opacity: 0, scale: 0.98, y: 6 }}
+            transition={{ duration: 0.15 }}
             className={cn(
-              'relative w-full rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl backdrop-blur-md z-10 overflow-hidden text-left',
+              'relative w-full max-h-[90vh] overflow-y-auto rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-xl z-10 text-left',
               widths[maxWidth],
               className
             )}
           >
             <button
               onClick={onClose}
-              className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+              aria-label="Close modal"
+              className="absolute right-4 top-4 rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
 
             {title && (
               <div className="mb-4 pr-8">
-                <h3 className="text-lg font-bold text-white">{title}</h3>
-                {description && <p className="text-xs text-slate-400 mt-1">{description}</p>}
+                <h3 className="text-base sm:text-lg font-semibold text-zinc-900 dark:text-zinc-100">{title}</h3>
+                {description && <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">{description}</p>}
               </div>
             )}
 

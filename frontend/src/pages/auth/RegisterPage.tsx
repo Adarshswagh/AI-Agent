@@ -44,7 +44,7 @@ export const RegisterPage: React.FC = () => {
         companyName,
         acceptTerms,
       });
-      toast.success('Organization registered! Welcome to WebPilot AI.');
+      toast.success('Workspace created successfully');
       navigate('/dashboard');
     } catch (err: unknown) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -57,16 +57,16 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 text-left">
-      <div className="space-y-2">
-        <h2 className="text-2xl font-bold tracking-tight text-white">Create Enterprise Account</h2>
-        <p className="text-sm text-slate-400">
-          Provision your tenant workspace and begin automated website scanning.
+    <div className="space-y-5 text-left">
+      <div className="space-y-1.5">
+        <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-white">Create an account</h2>
+        <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+          Set up your organization workspace and add your first website.
         </p>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs font-medium text-rose-300">
+        <div className="rounded-md border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-3 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300">
           {error}
         </div>
       )}
@@ -92,8 +92,8 @@ export const RegisterPage: React.FC = () => {
         />
 
         <Input
-          label="Company / Organization Name"
-          placeholder="Acme Technologies Inc."
+          label="Organization Name"
+          placeholder="Acme Inc."
           required
           value={companyName}
           onChange={(e) => setCompanyName(e.target.value)}
@@ -104,7 +104,7 @@ export const RegisterPage: React.FC = () => {
           <Input
             label="Password"
             type="password"
-            placeholder="Min 8 chars, 1 capital, 1 number"
+            placeholder="Min 8 characters"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -123,20 +123,20 @@ export const RegisterPage: React.FC = () => {
         </div>
 
         <div className="pt-1">
-          <label className="flex items-start gap-2.5 text-xs text-slate-400 cursor-pointer">
+          <label className="flex items-start gap-2.5 text-xs text-zinc-600 dark:text-zinc-400 cursor-pointer">
             <input
               type="checkbox"
               checked={acceptTerms}
               onChange={(e) => setAcceptTerms(e.target.checked)}
-              className="mt-0.5 rounded border-slate-700 bg-slate-900 text-blue-600 focus:ring-0"
+              className="mt-0.5 rounded border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-blue-600 focus:ring-0"
             />
             <span>
-              I accept the WebPilot AI{' '}
-              <a href="#terms" className="text-blue-400 hover:underline">
+              I accept the{' '}
+              <a href="#terms" className="text-blue-600 dark:text-blue-400 hover:underline">
                 Terms of Service
               </a>{' '}
               and{' '}
-              <a href="#privacy" className="text-blue-400 hover:underline">
+              <a href="#privacy" className="text-blue-600 dark:text-blue-400 hover:underline">
                 Privacy Policy
               </a>
               .
@@ -144,18 +144,17 @@ export const RegisterPage: React.FC = () => {
           </label>
         </div>
 
-        <Button type="submit" isLoading={loading} className="w-full mt-2" rightIcon={<ArrowRight className="h-4 w-4" />}>
-          Create Workspace
+        <Button type="submit" isLoading={loading} className="w-full" rightIcon={<ArrowRight className="h-4 w-4" />}>
+          Create workspace
         </Button>
       </form>
 
-      <div className="text-center text-xs text-slate-400 pt-2 border-t border-slate-800">
+      <div className="text-center text-xs text-zinc-500 dark:text-zinc-400 pt-3 border-t border-zinc-200 dark:border-zinc-800">
         Already have an account?{' '}
-        <Link to="/login" className="font-semibold text-blue-400 hover:text-blue-300 transition-colors">
-          Sign In
+        <Link to="/login" className="font-medium text-blue-600 dark:text-blue-400 hover:underline">
+          Sign in
         </Link>
       </div>
     </div>
   );
 };
-

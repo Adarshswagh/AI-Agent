@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Globe,
-  Sparkles,
   CheckCircle2,
   AlertCircle,
   ArrowRight,
@@ -13,6 +12,7 @@ import {
   Plus,
   X,
   Layers,
+  Tag,
 } from 'lucide-react';
 import apiClient from '../../services/api';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
@@ -61,14 +61,12 @@ export const OnboardingPage: React.FC = () => {
   // Step 6: Final Review & Saving
   const [isFinalizing, setIsFinalizing] = useState(false);
 
-  // Load all industries from database on mount
   useEffect(() => {
     apiClient.get('/api/industries').then((res) => {
       setAllIndustries(res.data.data);
     });
   }, []);
 
-  // Poll scan status while in scanning step
   useEffect(() => {
     let interval: NodeJS.Timeout;
 
@@ -83,7 +81,6 @@ export const OnboardingPage: React.FC = () => {
 
           if (data.scanStatus === 'COMPLETED') {
             clearInterval(interval);
-            // Pre-populate Step 3 data from AI detection
             if (data.businessProfile) {
               const prof = data.businessProfile;
               setSelectedIndustrySlug(prof.industry?.slug || 'other');
@@ -91,7 +88,7 @@ export const OnboardingPage: React.FC = () => {
               setBusinessType(prof.businessType || '');
               setCategories(prof.selectedCategories || []);
             }
-            toast.success('Website crawling and AI industry detection completed!');
+            toast.success('Website scan and industry classification complete');
           } else if (data.scanStatus === 'FAILED') {
             clearInterval(interval);
             toast.error(data.latestScan?.errorMessage || 'Scan failed.');
@@ -105,7 +102,6 @@ export const OnboardingPage: React.FC = () => {
     return () => clearInterval(interval);
   }, [websiteId, currentStep, scanStatus, toast]);
 
-  // Load dynamic fields when entering Step 5
   useEffect(() => {
     if (websiteId && currentStep === 5) {
       apiClient.get(`/api/business-fields/website/${websiteId}`).then((res) => {
@@ -121,7 +117,6 @@ export const OnboardingPage: React.FC = () => {
     }
   }, [websiteId, currentStep]);
 
-  // Handler 1: Register website and trigger scan
   const handleRegisterWebsite = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsRegistering(true);
@@ -138,11 +133,10 @@ export const OnboardingPage: React.FC = () => {
       const newId = res.data.data.id;
       setWebsiteId(newId);
 
-      // Trigger actual scan
       await apiClient.post(`/api/scanner/${newId}/scan`);
       setScanStatus('QUEUED');
       setCurrentStep(2);
-      toast.success('Website registered! Scanner background job queued.');
+      toast.success('Website registered. Scan queued.');
     } catch (err: unknown) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       toast.error((err as any).response?.data?.error?.message || 'Failed to register website.');
@@ -151,7 +145,6 @@ export const OnboardingPage: React.FC = () => {
     }
   };
 
-  // Handler: Add category tag
   const handleAddCategory = () => {
     if (!newCategoryInput.trim()) return;
     if (!categories.includes(newCategoryInput.trim())) {
@@ -160,26 +153,22 @@ export const OnboardingPage: React.FC = () => {
     setNewCategoryInput('');
   };
 
-  // Handler: Remove category tag
   const handleRemoveCategory = (cat: string) => {
     setCategories(categories.filter((c) => c !== cat));
   };
 
-  // Handler: Add custom dynamic field
   const handleAddCustomField = async (field: DynamicField) => {
     if (!websiteId) return;
     const res = await apiClient.post(`/api/business-fields/website/${websiteId}/custom`, field);
     setDynamicFields([...dynamicFields, res.data.data]);
-    toast.success('Custom dynamic field created!');
+    toast.success('Custom field created');
   };
 
-  // Handler: Finalize Business Configuration
   const handleFinalize = async (isDraft = false) => {
     if (!websiteId) return;
     setIsFinalizing(true);
 
     try {
-      // Find matching industry ID
       const chosenInd = allIndustries.find((i) => i.slug === selectedIndustrySlug);
 
       await apiClient.post(`/api/business-configurations/website/${websiteId}`, {
@@ -194,7 +183,7 @@ export const OnboardingPage: React.FC = () => {
         isDraft,
       });
 
-      toast.success(isDraft ? 'Draft saved!' : 'Business configuration finalized successfully!');
+      toast.success(isDraft ? 'Draft saved' : 'Configuration finalized');
       navigate(`/websites/${websiteId}`);
     } catch (err: unknown) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -205,42 +194,43 @@ export const OnboardingPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 text-left">
-      {/* Header */}
+    <div className="max-w-4xl mx-auto space-y-6 text-left">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-white">Business Website Onboarding</h1>
-        <p className="text-xs text-slate-400 mt-1">
-          Automated 6-step workflow: URL registration, SSRF-safe crawling, AI industry detection, and dynamic schemas.
+        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
+          Add Website
+        </h1>
+        <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+          Register your domain, inspect public pages, classify your business, and configure attributes.
         </p>
       </div>
 
-      {/* Step Indicators Bar */}
-      <div className="flex items-center justify-between border-y border-slate-800 py-3 overflow-x-auto text-xs font-semibold">
+      {/* Stepper */}
+      <div className="flex items-center gap-2 border-y border-zinc-200 dark:border-zinc-800 py-3 overflow-x-auto no-scrollbar text-xs font-medium">
         {[
           { num: 1, label: 'Website Details' },
-          { num: 2, label: 'Live Scanner' },
-          { num: 3, label: 'Industry AI' },
+          { num: 2, label: 'Site Scan' },
+          { num: 3, label: 'Industry' },
           { num: 4, label: 'Categories' },
-          { num: 5, label: 'Dynamic Fields' },
-          { num: 6, label: 'Final Review' },
+          { num: 5, label: 'Attributes' },
+          { num: 6, label: 'Review' },
         ].map((s) => (
           <div
             key={s.num}
-            className={`flex items-center gap-2 px-3 py-1 rounded-full whitespace-nowrap transition-colors ${
+            className={`flex items-center gap-2 px-3 py-1 rounded-md whitespace-nowrap shrink-0 transition-colors ${
               currentStep === s.num
-                ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30'
+                ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
                 : currentStep > s.num
-                ? 'text-emerald-400'
-                : 'text-slate-500'
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-zinc-500 dark:text-zinc-400'
             }`}
           >
             <span
-              className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${
+              className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-semibold ${
                 currentStep > s.num
-                  ? 'bg-emerald-500/20 text-emerald-400'
+                  ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
                   : currentStep === s.num
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-slate-800 text-slate-400'
+                  ? 'bg-white/20 dark:bg-zinc-900/15'
+                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
               }`}
             >
               {currentStep > s.num ? '✓' : s.num}
@@ -250,13 +240,13 @@ export const OnboardingPage: React.FC = () => {
         ))}
       </div>
 
-      {/* STEP 1: Website Details */}
+      {/* STEP 1 */}
       {currentStep === 1 && (
         <Card>
           <CardHeader>
-            <CardTitle>Step 1: Enter Business Website Details</CardTitle>
+            <CardTitle>Step 1: Website Details</CardTitle>
             <CardDescription>
-              Provide your public website URL. Our crawler will inspect public pages to extract content.
+              Provide your public website URL to inspect pages and set up tracking.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -268,21 +258,21 @@ export const OnboardingPage: React.FC = () => {
                 required
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                helperText="Must be a public website (SSRF protection blocks localhost and private IPs)"
+                helperText="Publicly accessible URL (private IPs and localhost are blocked)"
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
-                  label="Website Name / Label"
-                  placeholder="e.g. Acme Flagship Store"
+                  label="Website Name"
+                  placeholder="e.g. Acme Store"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
 
                 <Input
-                  label="Legal Business Name"
-                  placeholder="e.g. Acme Corporation LLC"
+                  label="Business Name"
+                  placeholder="e.g. Acme Corporation"
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
                 />
@@ -290,7 +280,7 @@ export const OnboardingPage: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Select
-                  label="Country of Operation"
+                  label="Country"
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
                   options={[
@@ -305,7 +295,7 @@ export const OnboardingPage: React.FC = () => {
                 />
 
                 <Input
-                  label="Primary Contact Email (Optional)"
+                  label="Contact Email (Optional)"
                   type="email"
                   placeholder="support@example.com"
                 />
@@ -313,7 +303,7 @@ export const OnboardingPage: React.FC = () => {
 
               <Textarea
                 label="Business Description (Optional)"
-                placeholder="Brief summary of what your business offers..."
+                placeholder="Brief summary of products or services..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={3}
@@ -321,7 +311,7 @@ export const OnboardingPage: React.FC = () => {
 
               <div className="flex justify-end pt-2">
                 <Button type="submit" isLoading={isRegistering} rightIcon={<ArrowRight className="h-4 w-4" />}>
-                  Register & Begin Scanning
+                  Register & Scan
                 </Button>
               </div>
             </form>
@@ -329,69 +319,72 @@ export const OnboardingPage: React.FC = () => {
         </Card>
       )}
 
-      {/* STEP 2: Real-time Scanning */}
+      {/* STEP 2 */}
       {currentStep === 2 && (
         <Card className="text-center py-6">
           <CardHeader className="text-center">
-            <CardTitle>Step 2: Automated Website Crawling & Inspection</CardTitle>
+            <CardTitle>Step 2: Website Scanning</CardTitle>
             <CardDescription>
-              WebPilot-Bot is checking robots.txt, discovering navigation links, and compiling structured content.
+              Inspecting public pages, navigation links, and page metadata.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6 max-w-xl mx-auto">
-            {/* Status Visualizer */}
-            <div className="p-8 rounded-2xl border border-slate-800 bg-slate-900/60 backdrop-blur-md space-y-4">
+          <CardContent className="space-y-6 max-w-lg mx-auto">
+            <div className="p-6 sm:p-8 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 space-y-4">
               {scanStatus === 'COMPLETED' ? (
-                <div className="h-16 w-16 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-2xl flex items-center justify-center mx-auto shadow-xl">
-                  <CheckCircle2 className="h-8 w-8" />
+                <div className="h-12 w-12 bg-emerald-100 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 rounded-lg flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="h-6 w-6" />
                 </div>
               ) : scanStatus === 'FAILED' ? (
-                <div className="h-16 w-16 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded-2xl flex items-center justify-center mx-auto shadow-xl">
-                  <AlertCircle className="h-8 w-8" />
+                <div className="h-12 w-12 bg-rose-100 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 rounded-lg flex items-center justify-center mx-auto">
+                  <AlertCircle className="h-6 w-6" />
                 </div>
               ) : (
-                <div className="h-16 w-16 bg-blue-500/10 border border-blue-500/20 text-blue-400 rounded-2xl flex items-center justify-center mx-auto shadow-xl">
-                  <RotateCw className="h-8 w-8 animate-spin" />
+                <div className="h-12 w-12 bg-blue-100 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded-lg flex items-center justify-center mx-auto">
+                  <RotateCw className="h-6 w-6 animate-spin" />
                 </div>
               )}
 
               <div>
-                <h3 className="text-lg font-bold text-white capitalize">
+                <h3 className="text-base font-semibold text-zinc-900 dark:text-white">
                   {scanStatus === 'COMPLETED'
-                    ? 'Scan & Analysis Complete'
+                    ? 'Scan Complete'
                     : scanStatus === 'ANALYZING'
-                    ? 'AI Categorization in Progress...'
+                    ? 'Analyzing website content...'
                     : scanStatus === 'SCANNING'
-                    ? 'Crawling Public Web Pages...'
+                    ? 'Crawling public pages...'
                     : scanStatus === 'FAILED'
-                    ? 'Scan Encountered Error'
-                    : 'Queued for Worker Execution...'}
+                    ? 'Scan failed'
+                    : 'Queued for scanning...'}
                 </h3>
-                <p className="text-xs text-slate-400 mt-1">Target URL: {url}</p>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 break-all">{url}</p>
               </div>
 
               {latestScan && (
-                <div className="grid grid-cols-2 gap-2 pt-2 text-xs text-slate-300">
-                  <div className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800">
-                    <p className="text-[10px] text-slate-500 uppercase font-bold">Pages Crawled</p>
-                    <p className="font-semibold text-white mt-0.5">{latestScan.pagesCrawled || 1}</p>
+                <div className="grid grid-cols-2 gap-2.5 pt-2 text-xs">
+                  <div className="p-2.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+                    <p className="text-[11px] text-zinc-500">Pages Crawled</p>
+                    <p className="font-semibold text-zinc-900 dark:text-white mt-0.5 tabular-nums">
+                      {latestScan.pagesCrawled || 1}
+                    </p>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800">
-                    <p className="text-[10px] text-slate-500 uppercase font-bold">Detected Title</p>
-                    <p className="font-semibold text-white mt-0.5 truncate">{latestScan.title || 'Extracted'}</p>
+                  <div className="p-2.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+                    <p className="text-[11px] text-zinc-500">Page Title</p>
+                    <p className="font-semibold text-zinc-900 dark:text-white mt-0.5 truncate">
+                      {latestScan.title || 'Extracted'}
+                    </p>
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="flex items-center justify-between pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
               <Button variant="outline" size="sm" onClick={() => setCurrentStep(1)}>
                 Edit URL
               </Button>
 
               {scanStatus === 'COMPLETED' && (
                 <Button onClick={() => setCurrentStep(3)} rightIcon={<ArrowRight className="h-4 w-4" />}>
-                  Continue to Industry Detection
+                  Continue
                 </Button>
               )}
 
@@ -402,7 +395,7 @@ export const OnboardingPage: React.FC = () => {
                   onClick={() => apiClient.post(`/api/scanner/${websiteId}/retry`)}
                   leftIcon={<RotateCw className="h-3.5 w-3.5" />}
                 >
-                  Retry Scan
+                  Retry scan
                 </Button>
               )}
             </div>
@@ -410,45 +403,43 @@ export const OnboardingPage: React.FC = () => {
         </Card>
       )}
 
-      {/* STEP 3: Industry Detection & AI Evidence */}
+      {/* STEP 3 */}
       {currentStep === 3 && (
         <Card>
           <CardHeader>
             <CardTitle>Step 3: Industry Classification</CardTitle>
             <CardDescription>
-              Review the industry identified by AI. You have complete control to accept or modify it.
+              Review the suggested industry or choose the best fit for your business.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            {/* AI Recommendation Banner */}
             {businessProfile && (
-              <div className="rounded-xl border border-blue-500/30 bg-blue-950/20 p-4 space-y-2">
-                <div className="flex items-center justify-between">
+              <div className="rounded-lg border border-blue-200 dark:border-blue-500/30 bg-blue-50/60 dark:bg-blue-500/10 p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-blue-400" />
-                    <span className="text-xs font-bold text-white">AI Identification Recommendation</span>
+                    <Tag className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                    <span className="text-xs font-semibold text-zinc-900 dark:text-white">Detected Classification</span>
                   </div>
                   <Badge variant="info">
-                    {Math.round((businessProfile.confidenceScore || 0.8) * 100)}% Confidence
+                    {Math.round((businessProfile.confidenceScore || 0.8) * 100)}% confidence
                   </Badge>
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  {businessProfile.businessDescription || 'Identified based on semantic analysis of crawled content.'}
+                <p className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed">
+                  {businessProfile.businessDescription || 'Classified based on extracted page content.'}
                 </p>
                 {businessProfile.aiEvidence && (
-                  <p className="text-[11px] text-slate-400 italic">
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                     Evidence: {businessProfile.aiEvidence}
                   </p>
                 )}
               </div>
             )}
 
-            {/* Industry Selector Grid */}
-            <div className="space-y-3">
-              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider block">
-                Select Industry Vertical
+            <div className="space-y-2.5">
+              <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300 block">
+                Select Industry
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
                 {allIndustries.map((ind) => {
                   const isSelected = selectedIndustrySlug === ind.slug;
                   return (
@@ -456,17 +447,17 @@ export const OnboardingPage: React.FC = () => {
                       key={ind.id}
                       type="button"
                       onClick={() => setSelectedIndustrySlug(ind.slug)}
-                      className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                      className={`p-3 rounded-lg border text-left transition-colors cursor-pointer flex flex-col justify-between ${
                         isSelected
-                          ? 'border-blue-500 bg-blue-600/15 text-white shadow-lg shadow-blue-900/20'
-                          : 'border-slate-800 bg-slate-900/50 text-slate-300 hover:border-slate-700'
+                          ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-500/10 text-zinc-900 dark:text-white'
+                          : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-2">
-                        <Building2 className={`h-4 w-4 ${isSelected ? 'text-blue-400' : 'text-slate-400'}`} />
-                        {isSelected && <Check className="h-4 w-4 text-blue-400" />}
+                        <Building2 className={`h-4 w-4 ${isSelected ? 'text-blue-600 dark:text-blue-400' : 'text-zinc-400'}`} />
+                        {isSelected && <Check className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />}
                       </div>
-                      <span className="text-xs font-semibold">{ind.name}</span>
+                      <span className="text-xs font-medium">{ind.name}</span>
                     </button>
                   );
                 })}
@@ -475,61 +466,61 @@ export const OnboardingPage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
-                label="Sub-Industry / Niche"
-                placeholder="e.g. Consumer Electronics, Luxury Real Estate"
+                label="Sub-Industry"
+                placeholder="e.g. Consumer Electronics, Real Estate"
                 value={subIndustry}
                 onChange={(e) => setSubIndustry(e.target.value)}
               />
 
               <Input
                 label="Business Model"
-                placeholder="e.g. Direct-to-Consumer, B2B SaaS, Retainer"
+                placeholder="e.g. D2C, B2B SaaS, Services"
                 value={businessType}
                 onChange={(e) => setBusinessType(e.target.value)}
               />
             </div>
 
-            <div className="flex justify-between pt-4 border-t border-slate-800">
+            <div className="flex justify-between pt-4 border-t border-zinc-200 dark:border-zinc-800">
               <Button variant="outline" onClick={() => setCurrentStep(2)} leftIcon={<ArrowLeft className="h-4 w-4" />}>
                 Back
               </Button>
               <Button onClick={() => setCurrentStep(4)} rightIcon={<ArrowRight className="h-4 w-4" />}>
-                Next: Business Categories
+                Next: Categories
               </Button>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {/* STEP 4: Business Categories */}
+      {/* STEP 4 */}
       {currentStep === 4 && (
         <Card>
           <CardHeader>
             <CardTitle>Step 4: Business Categories</CardTitle>
             <CardDescription>
-              Define the categories or service sectors applicable to this business.
+              Add or remove product and service categories for this business.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="space-y-3">
-              <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider block">
+          <CardContent className="space-y-5">
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300 block">
                 Active Categories
               </label>
 
-              <div className="flex flex-wrap gap-2 min-h-12 p-3 rounded-xl border border-slate-800 bg-slate-900/40">
+              <div className="flex flex-wrap gap-2 min-h-12 p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60">
                 {categories.length === 0 ? (
-                  <span className="text-xs text-slate-500">No categories added yet.</span>
+                  <span className="text-xs text-zinc-500">No categories added yet.</span>
                 ) : (
                   categories.map((cat) => (
                     <span
                       key={cat}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-600/15 border border-blue-500/25 text-blue-300 text-xs font-medium"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-blue-700 dark:text-blue-300 text-xs font-medium"
                     >
                       <span>{cat}</span>
                       <button
                         type="button"
                         onClick={() => handleRemoveCategory(cat)}
-                        className="text-blue-400 hover:text-white"
+                        className="text-blue-500 hover:text-blue-800 dark:hover:text-white cursor-pointer"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -541,7 +532,7 @@ export const OnboardingPage: React.FC = () => {
 
             <div className="flex gap-2">
               <Input
-                placeholder="Type custom category name..."
+                placeholder="Type category name..."
                 value={newCategoryInput}
                 onChange={(e) => setNewCategoryInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -556,25 +547,25 @@ export const OnboardingPage: React.FC = () => {
               </Button>
             </div>
 
-            <div className="flex justify-between pt-4 border-t border-slate-800">
+            <div className="flex justify-between pt-4 border-t border-zinc-200 dark:border-zinc-800">
               <Button variant="outline" onClick={() => setCurrentStep(3)} leftIcon={<ArrowLeft className="h-4 w-4" />}>
                 Back
               </Button>
               <Button onClick={() => setCurrentStep(5)} rightIcon={<ArrowRight className="h-4 w-4" />}>
-                Next: Dynamic Fields
+                Next: Attributes
               </Button>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {/* STEP 5: Dynamic Business Fields */}
+      {/* STEP 5 */}
       {currentStep === 5 && (
         <Card>
           <CardHeader>
             <CardTitle>Step 5: Dynamic Business Attributes</CardTitle>
             <CardDescription>
-              Attributes generated for <span className="font-semibold text-blue-400">{selectedIndustrySlug}</span>. Fill in known data or add custom fields.
+              Fields generated for <span className="font-medium text-blue-600 dark:text-blue-400">{selectedIndustrySlug}</span>.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -585,48 +576,47 @@ export const OnboardingPage: React.FC = () => {
               onAddCustomField={handleAddCustomField}
             />
 
-            <div className="flex justify-between pt-4 border-t border-slate-800">
+            <div className="flex justify-between pt-4 border-t border-zinc-200 dark:border-zinc-800">
               <Button variant="outline" onClick={() => setCurrentStep(4)} leftIcon={<ArrowLeft className="h-4 w-4" />}>
                 Back
               </Button>
               <Button onClick={() => setCurrentStep(6)} rightIcon={<ArrowRight className="h-4 w-4" />}>
-                Review & Finalize
+                Review & Save
               </Button>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {/* STEP 6: Final Review & Save */}
+      {/* STEP 6 */}
       {currentStep === 6 && (
         <Card>
           <CardHeader>
-            <CardTitle>Step 6: Review & Finalize Business Configuration</CardTitle>
+            <CardTitle>Step 6: Review Configuration</CardTitle>
             <CardDescription>
-              Review all business data before saving to PostgreSQL. You can update this configuration anytime.
+              Verify details before finalizing your business profile.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Summary Cards */}
+          <CardContent className="space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/40 space-y-2">
-                <div className="flex items-center gap-2 text-slate-400 font-bold uppercase tracking-wider">
-                  <Globe className="h-3.5 w-3.5 text-blue-400" />
+              <div className="p-4 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-zinc-500 dark:text-zinc-400 font-medium">
+                  <Globe className="h-3.5 w-3.5" />
                   <span>Website Profile</span>
                 </div>
-                <p className="text-white font-semibold text-sm">{name}</p>
-                <p className="text-slate-400">{url}</p>
-                <p className="text-slate-400">Country: {country}</p>
+                <p className="text-zinc-900 dark:text-white font-semibold text-sm">{name}</p>
+                <p className="text-zinc-500 break-all">{url}</p>
+                <p className="text-zinc-500">Country: {country}</p>
               </div>
 
-              <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/40 space-y-2">
-                <div className="flex items-center gap-2 text-slate-400 font-bold uppercase tracking-wider">
-                  <Building2 className="h-3.5 w-3.5 text-purple-400" />
+              <div className="p-4 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-zinc-500 dark:text-zinc-400 font-medium">
+                  <Building2 className="h-3.5 w-3.5" />
                   <span>Industry & Categories</span>
                 </div>
-                <p className="text-white font-semibold text-sm capitalize">{selectedIndustrySlug}</p>
-                <p className="text-slate-400">Sub-Industry: {subIndustry || 'General'}</p>
-                <div className="flex flex-wrap gap-1 mt-1">
+                <p className="text-zinc-900 dark:text-white font-semibold text-sm capitalize">{selectedIndustrySlug}</p>
+                <p className="text-zinc-500">Sub-Industry: {subIndustry || 'General'}</p>
+                <div className="flex flex-wrap gap-1 pt-1">
                   {categories.map((c) => (
                     <Badge key={c} size="sm" variant="outline">
                       {c}
@@ -636,34 +626,33 @@ export const OnboardingPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Dynamic Attributes Summary */}
-            <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/40 space-y-3">
-              <div className="flex items-center gap-2 text-slate-400 text-xs font-bold uppercase tracking-wider">
-                <Layers className="h-3.5 w-3.5 text-emerald-400" />
-                <span>Configured Dynamic Attributes</span>
+            <div className="p-4 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 space-y-3">
+              <div className="flex items-center gap-1.5 text-zinc-500 dark:text-zinc-400 text-xs font-medium">
+                <Layers className="h-3.5 w-3.5" />
+                <span>Configured Attributes</span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                 {Object.entries(fieldValues).map(([k, v]) => (
-                  <div key={k} className="p-2 rounded-lg bg-slate-950/60 border border-slate-800">
-                    <p className="text-[10px] text-slate-500 uppercase font-bold">{k}</p>
-                    <p className="font-semibold text-white truncate">{String(v)}</p>
+                  <div key={k} className="p-2.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+                    <p className="text-[11px] text-zinc-500 font-mono">{k}</p>
+                    <p className="font-medium text-zinc-900 dark:text-white truncate mt-0.5">{String(v)}</p>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-800">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-zinc-200 dark:border-zinc-800">
               <Button variant="outline" onClick={() => setCurrentStep(5)} leftIcon={<ArrowLeft className="h-4 w-4" />}>
-                Back to Attributes
+                Back
               </Button>
 
-              <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                 <Button
                   variant="outline"
                   isLoading={isFinalizing}
                   onClick={() => handleFinalize(true)}
                 >
-                  Save as Draft
+                  Save draft
                 </Button>
                 <Button
                   isLoading={isFinalizing}

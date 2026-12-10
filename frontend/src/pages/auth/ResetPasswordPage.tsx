@@ -42,7 +42,7 @@ export const ResetPasswordPage: React.FC = () => {
         newPassword,
       });
       setSuccess(true);
-      toast.success('Password updated successfully!');
+      toast.success('Password updated successfully');
       setTimeout(() => navigate('/login'), 2500);
     } catch (err: unknown) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -54,26 +54,26 @@ export const ResetPasswordPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 text-left">
-      <div className="space-y-2">
-        <h2 className="text-2xl font-bold tracking-tight text-white">Create New Password</h2>
-        <p className="text-sm text-slate-400">
-          Ensure your password is at least 8 characters long and contains uppercase letters and numbers.
+    <div className="space-y-5 text-left">
+      <div className="space-y-1.5">
+        <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-white">Create new password</h2>
+        <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+          Use at least 8 characters with uppercase letters and numbers.
         </p>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs font-medium text-rose-300">
+        <div className="rounded-md border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-3 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300">
           {error}
         </div>
       )}
 
       {success ? (
-        <div className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-6 text-center">
-          <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400" />
-          <h3 className="text-base font-semibold text-white">Password Updated</h3>
-          <p className="text-xs text-slate-300">
-            Your password has been changed. Redirecting you to login...
+        <div className="space-y-3 rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 p-5 text-center">
+          <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600 dark:text-emerald-400" />
+          <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">Password updated</h3>
+          <p className="text-xs text-zinc-600 dark:text-zinc-300">
+            Redirecting you to sign in...
           </p>
         </div>
       ) : (
@@ -81,7 +81,7 @@ export const ResetPasswordPage: React.FC = () => {
           <Input
             label="New Password"
             type="password"
-            placeholder="Min 8 chars, 1 uppercase, 1 digit"
+            placeholder="Min 8 characters"
             required
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
@@ -105,17 +105,16 @@ export const ResetPasswordPage: React.FC = () => {
             className="w-full"
             rightIcon={<ArrowRight className="h-4 w-4" />}
           >
-            Update Password
+            Update password
           </Button>
         </form>
       )}
 
       <div className="text-center pt-2">
-        <Link to="/login" className="text-xs text-slate-400 hover:text-white transition-colors">
+        <Link to="/login" className="text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors">
           Return to sign in
         </Link>
       </div>
     </div>
   );
 };
-

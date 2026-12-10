@@ -4,7 +4,7 @@ import {
   Globe,
   ExternalLink,
   RotateCw,
-  Sparkles,
+  Tag,
   Layers,
   Settings as SettingsIcon,
   Clock,
@@ -27,12 +27,10 @@ export const WebsiteDetailsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'overview' | 'scans' | 'attributes' | 'settings'>('overview');
 
-  // Dynamic attributes state
   const [dynamicFields, setDynamicFields] = useState<DynamicField[]>([]);
   const [fieldValues, setFieldValues] = useState<Record<string, unknown>>({});
   const [isSavingAttributes, setIsSavingAttributes] = useState(false);
 
-  // Settings state
   const [editName, setEditName] = useState('');
   const [editBusinessName, setEditBusinessName] = useState('');
   const [editCountry, setEditCountry] = useState('');
@@ -52,7 +50,6 @@ export const WebsiteDetailsPage: React.FC = () => {
       setEditCountry(data.country || '');
       setEditDesc(data.description || '');
 
-      // Load dynamic fields
       const fieldsRes = await apiClient.get(`/api/business-fields/website/${id}`);
       setDynamicFields(fieldsRes.data.data);
 
@@ -77,10 +74,10 @@ export const WebsiteDetailsPage: React.FC = () => {
     if (!id) return;
     try {
       await apiClient.post(`/api/scanner/${id}/scan`);
-      toast.success('Scanner job initiated!');
+      toast.success('Scan initiated');
       loadWebsite();
     } catch {
-      toast.error('Failed to start scanner.');
+      toast.error('Failed to start scan.');
     }
   };
 
@@ -91,7 +88,7 @@ export const WebsiteDetailsPage: React.FC = () => {
       await apiClient.post(`/api/business-fields/website/${id}/values`, {
         values: fieldValues,
       });
-      toast.success('Dynamic attributes updated successfully!');
+      toast.success('Attributes saved');
       loadWebsite();
     } catch {
       toast.error('Failed to save attributes.');
@@ -111,7 +108,7 @@ export const WebsiteDetailsPage: React.FC = () => {
         country: editCountry,
         description: editDesc,
       });
-      toast.success('Website details updated successfully!');
+      toast.success('Settings updated');
       loadWebsite();
     } catch {
       toast.error('Failed to update settings.');
@@ -124,13 +121,13 @@ export const WebsiteDetailsPage: React.FC = () => {
     if (!id) return;
     const res = await apiClient.post(`/api/business-fields/website/${id}/custom`, field);
     setDynamicFields([...dynamicFields, res.data.data]);
-    toast.success('Custom field created!');
+    toast.success('Custom field created');
   };
 
   if (loading || !website) {
     return (
-      <div className="py-24 text-center text-xs text-slate-400">
-        <div className="h-6 w-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+      <div className="py-20 text-center text-xs text-zinc-500">
+        <div className="h-5 w-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
         <span>Loading website profile...</span>
       </div>
     );
@@ -141,51 +138,49 @@ export const WebsiteDetailsPage: React.FC = () => {
   return (
     <div className="space-y-6 text-left">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-6 rounded-2xl border border-slate-800 bg-slate-900/50 backdrop-blur-md">
-        <div className="flex items-start gap-4">
-          <div className="h-12 w-12 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shrink-0 shadow-lg shadow-blue-500/20">
-            <Globe className="h-6 w-6" />
+      <Card className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex items-start gap-3.5 min-w-0">
+          <div className="h-10 w-10 rounded-lg bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-700 dark:text-zinc-200 shrink-0">
+            <Globe className="h-5 w-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl font-bold text-white">{website.name}</h1>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg sm:text-xl font-semibold text-zinc-900 dark:text-white truncate">{website.name}</h1>
               {website.isConfigured ? (
                 <Badge variant="success">Finalized</Badge>
               ) : (
-                <Badge variant="outline">Draft Configuration</Badge>
+                <Badge variant="outline">Draft</Badge>
               )}
             </div>
             <a
               href={website.url}
               target="_blank"
               rel="noreferrer"
-              className="text-xs text-blue-400 hover:underline inline-flex items-center gap-1 mt-0.5"
+              className="text-xs text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1 mt-0.5 break-all"
             >
               <span>{website.url}</span>
-              <ExternalLink className="h-3 w-3" />
+              <ExternalLink className="h-3 w-3 shrink-0" />
             </a>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleTriggerScan}
-            leftIcon={<RotateCw className="h-3.5 w-3.5" />}
-          >
-            Re-Scan Website
-          </Button>
-        </div>
-      </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleTriggerScan}
+          leftIcon={<RotateCw className="h-3.5 w-3.5" />}
+        >
+          Re-scan website
+        </Button>
+      </Card>
 
-      {/* Tabs Navigation */}
-      <div className="flex gap-2 border-b border-slate-800 pb-2">
+      {/* Tabs */}
+      <div className="flex items-center gap-1 border-b border-zinc-200 dark:border-zinc-800 overflow-x-auto no-scrollbar pb-2">
         {[
-          { key: 'overview', label: 'Overview & AI Profile', icon: Sparkles },
+          { key: 'overview', label: 'Overview', icon: Tag },
           { key: 'scans', label: 'Scan History', icon: Clock },
-          { key: 'attributes', label: 'Dynamic Attributes', icon: Layers },
-          { key: 'settings', label: 'Website Settings', icon: SettingsIcon },
+          { key: 'attributes', label: 'Attributes', icon: Layers },
+          { key: 'settings', label: 'Settings', icon: SettingsIcon },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
@@ -193,10 +188,10 @@ export const WebsiteDetailsPage: React.FC = () => {
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key as typeof activeTab)}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 isActive
-                  ? 'bg-blue-600/15 text-blue-400 border border-blue-500/30'
-                  : 'text-slate-400 hover:bg-slate-800/50 hover:text-white'
+                  ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-white'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -212,36 +207,36 @@ export const WebsiteDetailsPage: React.FC = () => {
           <div className="lg:col-span-2 space-y-6">
             <Card>
               <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>AI Business Intelligence Profile</CardTitle>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle>Business Profile</CardTitle>
                   {profile?.confidenceScore && (
                     <Badge variant="info">
-                      {Math.round(profile.confidenceScore * 100)}% Confidence
+                      {Math.round(profile.confidenceScore * 100)}% confidence
                     </Badge>
                   )}
                 </div>
                 <CardDescription>
-                  Synthesized from website crawling, semantic analysis, and classification engines.
+                  Generated from website crawling and classification analysis.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/40 space-y-2">
-                  <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Business Summary</h4>
-                  <p className="text-sm text-white leading-relaxed">
+                <div className="p-4 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 space-y-1.5">
+                  <h4 className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Business Summary</h4>
+                  <p className="text-sm text-zinc-900 dark:text-zinc-100 leading-relaxed">
                     {profile?.businessDescription || website.description || 'No business description registered.'}
                   </p>
                 </div>
 
                 {profile?.aiEvidence && (
-                  <div className="p-4 rounded-xl border border-slate-800/80 bg-slate-950/40 text-xs space-y-1">
-                    <span className="font-semibold text-slate-400 uppercase text-[10px]">Classification Evidence</span>
-                    <p className="text-slate-300 italic">{profile.aiEvidence}</p>
+                  <div className="p-4 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 text-xs space-y-1">
+                    <span className="font-medium text-zinc-500 dark:text-zinc-400">Classification Evidence</span>
+                    <p className="text-zinc-700 dark:text-zinc-300">{profile.aiEvidence}</p>
                   </div>
                 )}
 
                 <div className="space-y-2">
-                  <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Detected Categories</h4>
-                  <div className="flex flex-wrap gap-2">
+                  <h4 className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Categories</h4>
+                  <div className="flex flex-wrap gap-1.5">
                     {profile?.selectedCategories && (profile.selectedCategories as string[]).length > 0 ? (
                       (profile.selectedCategories as string[]).map((c: string) => (
                         <Badge key={c} variant="info" size="md">
@@ -249,7 +244,7 @@ export const WebsiteDetailsPage: React.FC = () => {
                         </Badge>
                       ))
                     ) : (
-                      <span className="text-xs text-slate-500">No categories assigned.</span>
+                      <span className="text-xs text-zinc-500">No categories assigned.</span>
                     )}
                   </div>
                 </div>
@@ -260,24 +255,24 @@ export const WebsiteDetailsPage: React.FC = () => {
           <div className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Classification Metadata</CardTitle>
+                <CardTitle>Metadata</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-xs">
                 <div>
-                  <p className="text-slate-500 font-bold uppercase text-[10px]">Primary Industry</p>
-                  <p className="text-white font-semibold mt-0.5">{profile?.industry?.name || 'Pending'}</p>
+                  <p className="text-zinc-500 font-medium">Primary Industry</p>
+                  <p className="text-zinc-900 dark:text-white font-semibold mt-0.5">{profile?.industry?.name || 'Pending'}</p>
                 </div>
                 <div>
-                  <p className="text-slate-500 font-bold uppercase text-[10px]">Sub-Industry</p>
-                  <p className="text-white font-semibold mt-0.5">{profile?.subIndustry || 'General'}</p>
+                  <p className="text-zinc-500 font-medium">Sub-Industry</p>
+                  <p className="text-zinc-900 dark:text-white font-semibold mt-0.5">{profile?.subIndustry || 'General'}</p>
                 </div>
                 <div>
-                  <p className="text-slate-500 font-bold uppercase text-[10px]">Business Type</p>
-                  <p className="text-white font-semibold mt-0.5">{profile?.businessType || 'Standard'}</p>
+                  <p className="text-zinc-500 font-medium">Business Type</p>
+                  <p className="text-zinc-900 dark:text-white font-semibold mt-0.5">{profile?.businessType || 'Standard'}</p>
                 </div>
                 <div>
-                  <p className="text-slate-500 font-bold uppercase text-[10px]">Operating Country</p>
-                  <p className="text-white font-semibold mt-0.5">{website.country || 'Not specified'}</p>
+                  <p className="text-zinc-500 font-medium">Country</p>
+                  <p className="text-zinc-900 dark:text-white font-semibold mt-0.5">{website.country || 'Not specified'}</p>
                 </div>
               </CardContent>
             </Card>
@@ -289,21 +284,20 @@ export const WebsiteDetailsPage: React.FC = () => {
       {activeTab === 'scans' && (
         <Card>
           <CardHeader>
-            <CardTitle>Crawling & Inspection History</CardTitle>
+            <CardTitle>Scan History</CardTitle>
             <CardDescription>
-              Chronological log of SSRF-safe crawling jobs executed on this domain.
+              Log of crawl jobs executed on this domain.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
             {website.scans?.length === 0 ? (
-              <p className="py-8 text-center text-xs text-slate-500">No scans executed yet.</p>
+              <p className="py-8 text-center text-xs text-zinc-500">No scans executed yet.</p>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                 {website.scans?.map((scan: any) => (
-                  <div key={scan.id} className="p-4 rounded-xl border border-slate-800 bg-slate-900/40 space-y-3">
-                    <div className="flex items-center justify-between">
+                  <div key={scan.id} className="p-4 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Badge
                           variant={
@@ -312,23 +306,23 @@ export const WebsiteDetailsPage: React.FC = () => {
                         >
                           {scan.status}
                         </Badge>
-                        <span className="text-xs text-slate-400">
+                        <span className="text-xs text-zinc-500 dark:text-zinc-400">
                           {new Date(scan.createdAt).toLocaleString()}
                         </span>
                       </div>
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">
                         {scan.pagesCrawled} page{scan.pagesCrawled === 1 ? '' : 's'} crawled
                       </span>
                     </div>
 
                     {scan.title && (
-                      <p className="text-xs text-white font-semibold">
-                        Page Title: <span className="font-normal text-slate-300">{scan.title}</span>
+                      <p className="text-xs text-zinc-900 dark:text-white font-medium">
+                        Title: <span className="font-normal text-zinc-600 dark:text-zinc-300">{scan.title}</span>
                       </p>
                     )}
 
                     {scan.errorMessage && (
-                      <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs font-mono">
+                      <div className="p-2.5 rounded-md bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs font-mono">
                         Error: {scan.errorMessage}
                       </div>
                     )}
@@ -343,11 +337,11 @@ export const WebsiteDetailsPage: React.FC = () => {
       {/* TAB 3: Dynamic Attributes */}
       {activeTab === 'attributes' && (
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <CardTitle>Dynamic Attribute Schema</CardTitle>
               <CardDescription>
-                Customize attributes and manage business data for this website.
+                Manage structured business attributes for this website.
               </CardDescription>
             </div>
             <Button
@@ -356,7 +350,7 @@ export const WebsiteDetailsPage: React.FC = () => {
               onClick={handleSaveAttributes}
               leftIcon={<Save className="h-3.5 w-3.5" />}
             >
-              Save Attributes
+              Save attributes
             </Button>
           </CardHeader>
           <CardContent>
@@ -374,8 +368,8 @@ export const WebsiteDetailsPage: React.FC = () => {
       {activeTab === 'settings' && (
         <Card className="max-w-2xl">
           <CardHeader>
-            <CardTitle>Website Configuration Settings</CardTitle>
-            <CardDescription>Update general metadata and tenant identifiers.</CardDescription>
+            <CardTitle>Website Settings</CardTitle>
+            <CardDescription>Update website metadata and business information.</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSaveSettings} className="space-y-4">
@@ -387,7 +381,7 @@ export const WebsiteDetailsPage: React.FC = () => {
               />
 
               <Input
-                label="Legal Business Name"
+                label="Business Name"
                 value={editBusinessName}
                 onChange={(e) => setEditBusinessName(e.target.value)}
               />
@@ -407,7 +401,7 @@ export const WebsiteDetailsPage: React.FC = () => {
 
               <div className="flex justify-end pt-2">
                 <Button type="submit" isLoading={isSavingSettings} leftIcon={<Check className="h-4 w-4" />}>
-                  Save Changes
+                  Save changes
                 </Button>
               </div>
             </form>

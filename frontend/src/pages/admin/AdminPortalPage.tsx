@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   ShieldCheck,
   Users,
-  Building,
+  Building2,
   Globe,
   Activity,
   Clock,
@@ -36,7 +36,6 @@ export const AdminPortalPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Modals state
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [editingUser, setEditingUser] = useState<any | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -44,7 +43,6 @@ export const AdminPortalPage: React.FC = () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [editingWebsite, setEditingWebsite] = useState<any | null>(null);
 
-  // Delete confirmation state
   const [deleteTarget, setDeleteTarget] = useState<{
     type: 'user' | 'organization' | 'website' | 'scan';
     id: string;
@@ -71,7 +69,7 @@ export const AdminPortalPage: React.FC = () => {
       setWebsites(websitesRes.data.data);
       setScans(scansRes.data.data);
     } catch {
-      toast.error('Failed to load Super Admin portal data.');
+      toast.error('Failed to load Admin portal data.');
     } finally {
       setLoading(false);
     }
@@ -81,7 +79,6 @@ export const AdminPortalPage: React.FC = () => {
     loadData();
   }, [loadData]);
 
-  // User Actions
   const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingUser) return;
@@ -93,7 +90,7 @@ export const AdminPortalPage: React.FC = () => {
         isEmailVerified: Boolean(editingUser.isEmailVerified),
         isSuperAdmin: Boolean(editingUser.isSuperAdmin),
       });
-      toast.success('User updated successfully in database.');
+      toast.success('User updated');
       setEditingUser(null);
       loadData();
     } catch {
@@ -103,7 +100,6 @@ export const AdminPortalPage: React.FC = () => {
     }
   };
 
-  // Organization Actions
   const handleSaveOrg = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingOrg) return;
@@ -114,7 +110,7 @@ export const AdminPortalPage: React.FC = () => {
         slug: editingOrg.slug,
         billingEmail: editingOrg.billingEmail || undefined,
       });
-      toast.success('Organization updated successfully.');
+      toast.success('Organization updated');
       setEditingOrg(null);
       loadData();
     } catch {
@@ -124,7 +120,6 @@ export const AdminPortalPage: React.FC = () => {
     }
   };
 
-  // Website Actions
   const handleSaveWebsite = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingWebsite) return;
@@ -136,7 +131,7 @@ export const AdminPortalPage: React.FC = () => {
         domain: editingWebsite.domain,
         scanStatus: editingWebsite.scanStatus,
       });
-      toast.success('Website updated successfully.');
+      toast.success('Website updated');
       setEditingWebsite(null);
       loadData();
     } catch {
@@ -146,23 +141,22 @@ export const AdminPortalPage: React.FC = () => {
     }
   };
 
-  // Delete Action Executor
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     setActionLoading(true);
     try {
       if (deleteTarget.type === 'user') {
         await apiClient.delete(`/api/admin/users/${deleteTarget.id}`);
-        toast.success(`User "${deleteTarget.name}" deleted from database.`);
+        toast.success(`User "${deleteTarget.name}" deleted`);
       } else if (deleteTarget.type === 'organization') {
         await apiClient.delete(`/api/admin/organizations/${deleteTarget.id}`);
-        toast.success(`Organization "${deleteTarget.name}" and all associated data deleted.`);
+        toast.success(`Organization "${deleteTarget.name}" deleted`);
       } else if (deleteTarget.type === 'website') {
         await apiClient.delete(`/api/admin/websites/${deleteTarget.id}`);
-        toast.success(`Website "${deleteTarget.name}" deleted from database.`);
+        toast.success(`Website "${deleteTarget.name}" deleted`);
       } else if (deleteTarget.type === 'scan') {
         await apiClient.delete(`/api/admin/scans/${deleteTarget.id}`);
-        toast.success('Scan audit record deleted from database.');
+        toast.success('Scan record deleted');
       }
       setDeleteTarget(null);
       loadData();
@@ -179,9 +173,9 @@ export const AdminPortalPage: React.FC = () => {
       case 'COMPLETED':
         return <Badge variant="success">Completed</Badge>;
       case 'SCANNING':
-        return <Badge variant="info">Scanning...</Badge>;
+        return <Badge variant="info">Scanning</Badge>;
       case 'ANALYZING':
-        return <Badge variant="purple">AI Analyzing</Badge>;
+        return <Badge variant="purple">Analyzing</Badge>;
       case 'QUEUED':
         return <Badge variant="warning">Queued</Badge>;
       case 'FAILED':
@@ -192,70 +186,70 @@ export const AdminPortalPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8 text-left">
+    <div className="space-y-6 text-left">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-6 rounded-2xl border border-purple-500/30 bg-purple-950/20 backdrop-blur-md">
-        <div className="flex items-center gap-4">
-          <div className="h-12 w-12 rounded-xl bg-purple-600/20 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0 shadow-lg shadow-purple-950/40">
-            <ShieldCheck className="h-6 w-6" />
+      <Card className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3.5">
+          <div className="h-10 w-10 rounded-lg bg-violet-50 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/20 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+            <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl font-bold text-white">Platform Super Admin Control Panel</h1>
-              <Badge variant="purple" size="sm">System Wide Access</Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg sm:text-xl font-semibold text-zinc-900 dark:text-white">Platform Admin</h1>
+              <Badge variant="purple" size="sm">System-wide</Badge>
             </div>
-            <p className="text-xs text-slate-400 mt-1">
-              Global administration view with direct database CRUD operations for all tenants, users, websites, and scans.
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Manage all registered users, organizations, websites, and scan audits.
             </p>
           </div>
         </div>
 
         <Button variant="outline" size="sm" onClick={loadData} isLoading={loading} leftIcon={<RotateCw className="h-3.5 w-3.5" />}>
-          Refresh Platform Data
+          Refresh
         </Button>
-      </div>
+      </Card>
 
       {/* Global Stat Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
-        <Card className="p-4 bg-slate-900/60 text-left">
-          <p className="text-[10px] uppercase font-bold text-slate-400">Total Users</p>
-          <h3 className="text-2xl font-bold text-white mt-1">{overview?.totalUsers ?? 0}</h3>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <Card className="p-4">
+          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Users</p>
+          <h3 className="text-2xl font-semibold text-zinc-900 dark:text-white mt-1 tabular-nums">{overview?.totalUsers ?? 0}</h3>
         </Card>
 
-        <Card className="p-4 bg-slate-900/60 text-left">
-          <p className="text-[10px] uppercase font-bold text-slate-400">Organizations</p>
-          <h3 className="text-2xl font-bold text-blue-400 mt-1">{overview?.totalOrganizations ?? 0}</h3>
+        <Card className="p-4">
+          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Organizations</p>
+          <h3 className="text-2xl font-semibold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">{overview?.totalOrganizations ?? 0}</h3>
         </Card>
 
-        <Card className="p-4 bg-slate-900/60 text-left">
-          <p className="text-[10px] uppercase font-bold text-slate-400">Websites</p>
-          <h3 className="text-2xl font-bold text-indigo-400 mt-1">{overview?.totalWebsites ?? 0}</h3>
+        <Card className="p-4">
+          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Websites</p>
+          <h3 className="text-2xl font-semibold text-zinc-900 dark:text-white mt-1 tabular-nums">{overview?.totalWebsites ?? 0}</h3>
         </Card>
 
-        <Card className="p-4 bg-slate-900/60 text-left">
-          <p className="text-[10px] uppercase font-bold text-slate-400">Total Scans</p>
-          <h3 className="text-2xl font-bold text-white mt-1">{overview?.totalScans ?? 0}</h3>
+        <Card className="p-4">
+          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Total Scans</p>
+          <h3 className="text-2xl font-semibold text-zinc-900 dark:text-white mt-1 tabular-nums">{overview?.totalScans ?? 0}</h3>
         </Card>
 
-        <Card className="p-4 bg-slate-900/60 text-left">
-          <p className="text-[10px] uppercase font-bold text-emerald-400">Successful Scans</p>
-          <h3 className="text-2xl font-bold text-emerald-400 mt-1">{overview?.completedScans ?? 0}</h3>
+        <Card className="p-4">
+          <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">Completed Scans</p>
+          <h3 className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">{overview?.completedScans ?? 0}</h3>
         </Card>
 
-        <Card className="p-4 bg-slate-900/60 text-left">
-          <p className="text-[10px] uppercase font-bold text-rose-400">Failed Scans</p>
-          <h3 className="text-2xl font-bold text-rose-400 mt-1">{overview?.failedScans ?? 0}</h3>
+        <Card className="p-4">
+          <p className="text-xs font-medium text-rose-600 dark:text-rose-400">Failed Scans</p>
+          <h3 className="text-2xl font-semibold text-rose-600 dark:text-rose-400 mt-1 tabular-nums">{overview?.failedScans ?? 0}</h3>
         </Card>
       </div>
 
-      {/* Navigation Sub-Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-800 pb-3 overflow-x-auto">
+      {/* Sub-Tabs */}
+      <div className="flex items-center gap-1 border-b border-zinc-200 dark:border-zinc-800 pb-2 overflow-x-auto no-scrollbar">
         {[
-          { key: 'overview', label: 'Platform Summary', icon: Activity },
-          { key: 'users', label: `All Users (${users.length})`, icon: Users },
-          { key: 'organizations', label: `Organizations (${organizations.length})`, icon: Building },
-          { key: 'websites', label: `All Websites (${websites.length})`, icon: Globe },
-          { key: 'scans', label: `Scan Audit Stream (${scans.length})`, icon: Clock },
+          { key: 'overview', label: 'Summary', icon: Activity },
+          { key: 'users', label: `Users (${users.length})`, icon: Users },
+          { key: 'organizations', label: `Organizations (${organizations.length})`, icon: Building2 },
+          { key: 'websites', label: `Websites (${websites.length})`, icon: Globe },
+          { key: 'scans', label: `Scan Audits (${scans.length})`, icon: Clock },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
@@ -263,10 +257,10 @@ export const AdminPortalPage: React.FC = () => {
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key as typeof activeTab)}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 isActive
-                  ? 'bg-purple-600/20 text-purple-300 border border-purple-500/30'
-                  : 'text-slate-400 hover:bg-slate-800/50 hover:text-white'
+                  ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-white'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -279,12 +273,12 @@ export const AdminPortalPage: React.FC = () => {
       {/* TAB: USERS */}
       {activeTab === 'users' && (
         <Card>
-          <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <CardTitle>Platform User Accounts</CardTitle>
-              <CardDescription>Manage user profiles, permissions, verification, and database records.</CardDescription>
+              <CardTitle>User Accounts</CardTitle>
+              <CardDescription>Manage registered users and permissions.</CardDescription>
             </div>
-            <div className="w-64">
+            <div className="w-full sm:w-64">
               <Input
                 placeholder="Search users..."
                 value={searchTerm}
@@ -294,53 +288,52 @@ export const AdminPortalPage: React.FC = () => {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
+            <div className="overflow-x-auto -mx-4 sm:mx-0">
+              <table className="w-full min-w-[680px] text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-800 text-[11px] uppercase font-bold text-slate-400 tracking-wider">
+                  <tr className="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                     <th className="py-3 px-4">User</th>
-                    <th className="py-3 px-4">Account Type</th>
+                    <th className="py-3 px-4">Role</th>
                     <th className="py-3 px-4">Workspaces</th>
                     <th className="py-3 px-4">Verified</th>
                     <th className="py-3 px-4">Joined</th>
-                    <th className="py-3 px-4 text-right">Database Actions</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/40">
+                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
                   {users
                     .filter((u) => u.email.toLowerCase().includes(searchTerm.toLowerCase()) || u.fullName.toLowerCase().includes(searchTerm.toLowerCase()))
                     .map((u) => (
-                      <tr key={u.id} className="hover:bg-slate-800/20 transition-colors">
-                        <td className="py-3.5 px-4">
-                          <p className="font-semibold text-white">{u.fullName}</p>
-                          <p className="text-[11px] text-slate-400">{u.email}</p>
+                      <tr key={u.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
+                        <td className="py-3 px-4">
+                          <p className="font-medium text-zinc-900 dark:text-white">{u.fullName}</p>
+                          <p className="text-[11px] text-zinc-500">{u.email}</p>
                         </td>
-                        <td className="py-3.5 px-4">
+                        <td className="py-3 px-4">
                           {u.isSuperAdmin ? (
                             <Badge variant="purple">Super Admin</Badge>
                           ) : (
-                            <Badge variant="outline">Normal User</Badge>
+                            <Badge variant="outline">User</Badge>
                           )}
                         </td>
-                        <td className="py-3.5 px-4 text-slate-300 font-medium">
-                          {u.organizationsCount || 1} Workspace(s)
+                        <td className="py-3 px-4 text-zinc-700 dark:text-zinc-300 font-medium tabular-nums">
+                          {u.organizationsCount || 1}
                         </td>
-                        <td className="py-3.5 px-4">
+                        <td className="py-3 px-4">
                           {u.isEmailVerified ? (
                             <Badge variant="success">Verified</Badge>
                           ) : (
                             <Badge variant="warning">Unverified</Badge>
                           )}
                         </td>
-                        <td className="py-3.5 px-4 text-slate-400">
+                        <td className="py-3 px-4 text-zinc-500 tabular-nums">
                           {new Date(u.createdAt).toLocaleDateString()}
                         </td>
-                        <td className="py-3.5 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
+                        <td className="py-3 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1">
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-8 px-2 text-slate-300 hover:text-white"
                               onClick={() => setEditingUser({ ...u })}
                             >
                               <Edit2 className="h-3.5 w-3.5 mr-1" /> Edit
@@ -348,7 +341,7 @@ export const AdminPortalPage: React.FC = () => {
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-8 px-2 text-rose-400 hover:bg-rose-950/30 hover:text-rose-300"
+                              className="text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10"
                               onClick={() => setDeleteTarget({ type: 'user', id: u.id, name: u.fullName })}
                             >
                               <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
@@ -368,43 +361,42 @@ export const AdminPortalPage: React.FC = () => {
       {activeTab === 'organizations' && (
         <Card>
           <CardHeader>
-            <CardTitle>Tenant Organizations</CardTitle>
-            <CardDescription>Partitioned multi-tenant workspaces registered across the platform.</CardDescription>
+            <CardTitle>Organizations</CardTitle>
+            <CardDescription>Multi-tenant workspaces across the platform.</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
+            <div className="overflow-x-auto -mx-4 sm:mx-0">
+              <table className="w-full min-w-[700px] text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-800 text-[11px] uppercase font-bold text-slate-400 tracking-wider">
-                    <th className="py-3 px-4">Organization Name</th>
-                    <th className="py-3 px-4">Slug Identifier</th>
-                    <th className="py-3 px-4">Owner Account</th>
+                  <tr className="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    <th className="py-3 px-4">Organization</th>
+                    <th className="py-3 px-4">Slug</th>
+                    <th className="py-3 px-4">Owner</th>
                     <th className="py-3 px-4">Websites</th>
                     <th className="py-3 px-4">Members</th>
                     <th className="py-3 px-4">Created</th>
-                    <th className="py-3 px-4 text-right">Database Actions</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/40">
+                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
                   {organizations.map((org) => {
                     const ownerMember = org.members?.find((m: { role: string }) => m.role === 'OWNER');
                     return (
-                      <tr key={org.id} className="hover:bg-slate-800/20 transition-colors">
-                        <td className="py-3.5 px-4 font-semibold text-white">{org.name}</td>
-                        <td className="py-3.5 px-4 font-mono text-[11px] text-slate-400">{org.slug}</td>
-                        <td className="py-3.5 px-4 text-slate-300">
-                          {ownerMember?.user?.fullName || 'N/A'}{' '}
-                          <span className="text-[10px] text-slate-500 block">{ownerMember?.user?.email}</span>
+                      <tr key={org.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
+                        <td className="py-3 px-4 font-medium text-zinc-900 dark:text-white">{org.name}</td>
+                        <td className="py-3 px-4 font-mono text-[11px] text-zinc-500">{org.slug}</td>
+                        <td className="py-3 px-4 text-zinc-700 dark:text-zinc-300">
+                          {ownerMember?.user?.fullName || 'N/A'}
+                          <span className="text-[11px] text-zinc-500 block">{ownerMember?.user?.email}</span>
                         </td>
-                        <td className="py-3.5 px-4 font-semibold text-blue-400">{org._count?.websites ?? 0}</td>
-                        <td className="py-3.5 px-4 text-slate-300">{org._count?.members ?? 1}</td>
-                        <td className="py-3.5 px-4 text-slate-400">{new Date(org.createdAt).toLocaleDateString()}</td>
-                        <td className="py-3.5 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
+                        <td className="py-3 px-4 font-semibold text-blue-600 dark:text-blue-400 tabular-nums">{org._count?.websites ?? 0}</td>
+                        <td className="py-3 px-4 text-zinc-700 dark:text-zinc-300 tabular-nums">{org._count?.members ?? 1}</td>
+                        <td className="py-3 px-4 text-zinc-500 tabular-nums">{new Date(org.createdAt).toLocaleDateString()}</td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1">
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-8 px-2 text-slate-300 hover:text-white"
                               onClick={() => setEditingOrg({ ...org })}
                             >
                               <Edit2 className="h-3.5 w-3.5 mr-1" /> Edit
@@ -412,7 +404,7 @@ export const AdminPortalPage: React.FC = () => {
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-8 px-2 text-rose-400 hover:bg-rose-950/30 hover:text-rose-300"
+                              className="text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10"
                               onClick={() => setDeleteTarget({ type: 'organization', id: org.id, name: org.name })}
                             >
                               <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
@@ -433,50 +425,50 @@ export const AdminPortalPage: React.FC = () => {
       {activeTab === 'websites' && (
         <Card>
           <CardHeader>
-            <CardTitle>All Platform Websites</CardTitle>
-            <CardDescription>Manage web properties, change scan statuses, or remove invalid domains.</CardDescription>
+            <CardTitle>All Websites</CardTitle>
+            <CardDescription>Manage registered domains across all tenant workspaces.</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
+            <div className="overflow-x-auto -mx-4 sm:mx-0">
+              <table className="w-full min-w-[740px] text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-800 text-[11px] uppercase font-bold text-slate-400 tracking-wider">
+                  <tr className="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                     <th className="py-3 px-4">Website</th>
-                    <th className="py-3 px-4">Tenant Workspace</th>
+                    <th className="py-3 px-4">Organization</th>
                     <th className="py-3 px-4">Industry</th>
-                    <th className="py-3 px-4">Scan State</th>
+                    <th className="py-3 px-4">Scan Status</th>
                     <th className="py-3 px-4">Configuration</th>
-                    <th className="py-3 px-4">Registered Date</th>
-                    <th className="py-3 px-4 text-right">Database Actions</th>
+                    <th className="py-3 px-4">Added</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/40">
+                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
                   {websites.map((w) => (
-                    <tr key={w.id} className="hover:bg-slate-800/20 transition-colors">
-                      <td className="py-3.5 px-4">
-                        <p className="font-semibold text-white">{w.name}</p>
+                    <tr key={w.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
+                      <td className="py-3 px-4">
+                        <p className="font-medium text-zinc-900 dark:text-white">{w.name}</p>
                         <a
                           href={w.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[11px] text-slate-400 hover:text-blue-400 inline-flex items-center gap-1 mt-0.5"
+                          className="text-[11px] text-zinc-500 hover:text-blue-600 dark:hover:text-blue-400 inline-flex items-center gap-1 mt-0.5"
                         >
                           <span>{w.domain}</span>
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       </td>
 
-                      <td className="py-3.5 px-4 text-slate-300 font-medium">
+                      <td className="py-3 px-4 text-zinc-700 dark:text-zinc-300 font-medium">
                         {w.organization?.name || 'N/A'}
                       </td>
 
-                      <td className="py-3.5 px-4 text-slate-300">
-                        {w.businessProfile?.industry?.name || 'Pending Detection'}
+                      <td className="py-3 px-4 text-zinc-700 dark:text-zinc-300">
+                        {w.businessProfile?.industry?.name || 'Pending'}
                       </td>
 
-                      <td className="py-3.5 px-4">{getScanBadge(w.scanStatus)}</td>
+                      <td className="py-3 px-4">{getScanBadge(w.scanStatus)}</td>
 
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-4">
                         {w.isConfigured ? (
                           <Badge variant="success">Finalized</Badge>
                         ) : (
@@ -484,16 +476,15 @@ export const AdminPortalPage: React.FC = () => {
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4 text-slate-400">
+                      <td className="py-3 px-4 text-zinc-500 tabular-nums">
                         {new Date(w.createdAt).toLocaleDateString()}
                       </td>
 
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="py-3 px-4 text-right">
+                        <div className="flex items-center justify-end gap-1">
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-8 px-2 text-slate-300 hover:text-white"
                             onClick={() => setEditingWebsite({ ...w })}
                           >
                             <Edit2 className="h-3.5 w-3.5 mr-1" /> Edit
@@ -501,7 +492,7 @@ export const AdminPortalPage: React.FC = () => {
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-8 px-2 text-rose-400 hover:bg-rose-950/30 hover:text-rose-300"
+                            className="text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10"
                             onClick={() => setDeleteTarget({ type: 'website', id: w.id, name: w.name })}
                           >
                             <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
@@ -517,38 +508,38 @@ export const AdminPortalPage: React.FC = () => {
         </Card>
       )}
 
-      {/* TAB: SCANS AUDIT STREAM */}
+      {/* TAB: SCANS */}
       {activeTab === 'scans' && (
         <Card>
           <CardHeader>
-            <CardTitle>Global Crawl Audit Stream</CardTitle>
-            <CardDescription>Chronological log of crawler activities across all domains. You can purge invalid scan records.</CardDescription>
+            <CardTitle>Scan Audit Log</CardTitle>
+            <CardDescription>History of website crawl jobs across all workspaces.</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {scans.map((s) => (
-                <div key={s.id} className="p-3.5 rounded-xl border border-slate-800 bg-slate-900/40 flex items-center justify-between text-xs hover:border-slate-700 transition-colors">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
+                <div key={s.id} className="p-3.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
                       {getScanBadge(s.status)}
-                      <span className="font-semibold text-white">{s.website?.domain || 'Website'}</span>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="font-medium text-zinc-900 dark:text-white">{s.website?.domain || 'Website'}</span>
+                      <span className="text-[11px] text-zinc-500">
                         ({s.website?.organization?.name || 'Workspace'})
                       </span>
                     </div>
-                    {s.title && <p className="text-[11px] text-slate-400">Title: {s.title}</p>}
-                    {s.errorMessage && <p className="text-[11px] text-rose-400 font-mono">Error: {s.errorMessage}</p>}
+                    {s.title && <p className="text-[11px] text-zinc-500 truncate">Title: {s.title}</p>}
+                    {s.errorMessage && <p className="text-[11px] text-rose-600 dark:text-rose-400 font-mono">Error: {s.errorMessage}</p>}
                   </div>
 
-                  <div className="flex items-center gap-4">
-                    <div className="text-right text-slate-400">
-                      <p className="font-semibold text-white">{s.pagesCrawled || 1} page(s)</p>
-                      <p className="text-[10px] text-slate-500">{new Date(s.createdAt).toLocaleTimeString()}</p>
+                  <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
+                    <div className="sm:text-right text-zinc-500">
+                      <p className="font-medium text-zinc-900 dark:text-white tabular-nums">{s.pagesCrawled || 1} page(s)</p>
+                      <p className="text-[11px]">{new Date(s.createdAt).toLocaleTimeString()}</p>
                     </div>
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-8 px-2 text-rose-400 hover:bg-rose-950/30 hover:text-rose-300"
+                      className="text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10"
                       onClick={() => setDeleteTarget({ type: 'scan', id: s.id, name: `Scan for ${s.website?.domain || 'website'}` })}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -566,18 +557,18 @@ export const AdminPortalPage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Card>
             <CardHeader>
-              <CardTitle>Recent Registered Websites</CardTitle>
-              <CardDescription>Latest domains onboarded across all user accounts.</CardDescription>
+              <CardTitle>Recent Websites</CardTitle>
+              <CardDescription>Latest domains added across workspaces.</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="divide-y divide-slate-800">
+              <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
                 {websites.slice(0, 5).map((w) => (
-                  <div key={w.id} className="py-2.5 flex items-center justify-between text-xs">
-                    <div>
-                      <p className="font-semibold text-white">{w.name}</p>
-                      <p className="text-[11px] text-slate-400">{w.domain} • {w.organization?.name}</p>
+                  <div key={w.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-medium text-zinc-900 dark:text-white truncate">{w.name}</p>
+                      <p className="text-[11px] text-zinc-500 truncate">{w.domain} • {w.organization?.name}</p>
                     </div>
-                    <div>{getScanBadge(w.scanStatus)}</div>
+                    <div className="shrink-0">{getScanBadge(w.scanStatus)}</div>
                   </div>
                 ))}
               </div>
@@ -586,16 +577,16 @@ export const AdminPortalPage: React.FC = () => {
 
           <Card>
             <CardHeader>
-              <CardTitle>Platform Tenant Workspaces</CardTitle>
-              <CardDescription>Recently created multi-tenant enterprise accounts.</CardDescription>
+              <CardTitle>Workspaces</CardTitle>
+              <CardDescription>Recently created tenant organizations.</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="divide-y divide-slate-800">
+              <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
                 {organizations.slice(0, 5).map((o) => (
-                  <div key={o.id} className="py-2.5 flex items-center justify-between text-xs">
-                    <div>
-                      <p className="font-semibold text-white">{o.name}</p>
-                      <p className="text-[11px] text-slate-400">{o.billingEmail || o.slug}</p>
+                  <div key={o.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-medium text-zinc-900 dark:text-white truncate">{o.name}</p>
+                      <p className="text-[11px] text-zinc-500 truncate">{o.billingEmail || o.slug}</p>
                     </div>
                     <Badge variant="outline">{o._count?.websites ?? 0} websites</Badge>
                   </div>
@@ -610,56 +601,52 @@ export const AdminPortalPage: React.FC = () => {
       <Modal
         isOpen={Boolean(editingUser)}
         onClose={() => setEditingUser(null)}
-        title="Edit User Account"
-        description="Modify user profile and permissions directly in the database."
+        title="Edit user account"
+        description="Update user details and system role."
       >
         {editingUser && (
-          <form onSubmit={handleSaveUser} className="space-y-4 pt-2">
-            <div>
-              <label className="text-xs font-medium text-slate-300 block mb-1">Full Name</label>
-              <Input
-                value={editingUser.fullName}
-                onChange={(e) => setEditingUser({ ...editingUser, fullName: e.target.value })}
-                required
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-300 block mb-1">Email Address</label>
-              <Input
-                type="email"
-                value={editingUser.email}
-                onChange={(e) => setEditingUser({ ...editingUser, email: e.target.value })}
-                required
-              />
-            </div>
-            <div className="flex items-center gap-6 pt-2">
-              <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
+          <form onSubmit={handleSaveUser} className="space-y-4 pt-1">
+            <Input
+              label="Full Name"
+              value={editingUser.fullName}
+              onChange={(e) => setEditingUser({ ...editingUser, fullName: e.target.value })}
+              required
+            />
+            <Input
+              label="Email Address"
+              type="email"
+              value={editingUser.email}
+              onChange={(e) => setEditingUser({ ...editingUser, email: e.target.value })}
+              required
+            />
+            <div className="flex flex-wrap items-center gap-5 pt-1">
+              <label className="flex items-center gap-2 cursor-pointer text-xs text-zinc-700 dark:text-zinc-300">
                 <input
                   type="checkbox"
                   checked={Boolean(editingUser.isEmailVerified)}
                   onChange={(e) => setEditingUser({ ...editingUser, isEmailVerified: e.target.checked })}
-                  className="rounded border-slate-700 bg-slate-900 text-blue-600 focus:ring-0"
+                  className="rounded border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-blue-600 focus:ring-0"
                 />
                 Email Verified
               </label>
 
-              <label className="flex items-center gap-2 cursor-pointer text-xs text-purple-300 font-semibold">
+              <label className="flex items-center gap-2 cursor-pointer text-xs text-violet-700 dark:text-violet-300 font-medium">
                 <input
                   type="checkbox"
                   checked={Boolean(editingUser.isSuperAdmin)}
                   onChange={(e) => setEditingUser({ ...editingUser, isSuperAdmin: e.target.checked })}
-                  className="rounded border-slate-700 bg-slate-900 text-purple-600 focus:ring-0"
+                  className="rounded border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-violet-600 focus:ring-0"
                 />
-                Platform Super Admin
+                Platform Admin
               </label>
             </div>
 
-            <div className="flex justify-end gap-2 pt-4 border-t border-slate-800">
+            <div className="flex justify-end gap-2 pt-3 border-t border-zinc-200 dark:border-zinc-800">
               <Button type="button" variant="outline" onClick={() => setEditingUser(null)}>
                 Cancel
               </Button>
               <Button type="submit" isLoading={actionLoading}>
-                Save Changes
+                Save changes
               </Button>
             </div>
           </form>
@@ -670,43 +657,37 @@ export const AdminPortalPage: React.FC = () => {
       <Modal
         isOpen={Boolean(editingOrg)}
         onClose={() => setEditingOrg(null)}
-        title="Edit Workspace Organization"
-        description="Update tenant organization name, slug, and billing info."
+        title="Edit organization"
+        description="Update organization name, slug, and contact email."
       >
         {editingOrg && (
-          <form onSubmit={handleSaveOrg} className="space-y-4 pt-2">
-            <div>
-              <label className="text-xs font-medium text-slate-300 block mb-1">Organization Name</label>
-              <Input
-                value={editingOrg.name}
-                onChange={(e) => setEditingOrg({ ...editingOrg, name: e.target.value })}
-                required
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-300 block mb-1">Slug Identifier</label>
-              <Input
-                value={editingOrg.slug}
-                onChange={(e) => setEditingOrg({ ...editingOrg, slug: e.target.value })}
-                required
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-300 block mb-1">Billing / Contact Email</label>
-              <Input
-                type="email"
-                value={editingOrg.billingEmail || ''}
-                onChange={(e) => setEditingOrg({ ...editingOrg, billingEmail: e.target.value })}
-                placeholder="optional@domain.com"
-              />
-            </div>
+          <form onSubmit={handleSaveOrg} className="space-y-4 pt-1">
+            <Input
+              label="Organization Name"
+              value={editingOrg.name}
+              onChange={(e) => setEditingOrg({ ...editingOrg, name: e.target.value })}
+              required
+            />
+            <Input
+              label="Slug"
+              value={editingOrg.slug}
+              onChange={(e) => setEditingOrg({ ...editingOrg, slug: e.target.value })}
+              required
+            />
+            <Input
+              label="Billing Email"
+              type="email"
+              value={editingOrg.billingEmail || ''}
+              onChange={(e) => setEditingOrg({ ...editingOrg, billingEmail: e.target.value })}
+              placeholder="optional@domain.com"
+            />
 
-            <div className="flex justify-end gap-2 pt-4 border-t border-slate-800">
+            <div className="flex justify-end gap-2 pt-3 border-t border-zinc-200 dark:border-zinc-800">
               <Button type="button" variant="outline" onClick={() => setEditingOrg(null)}>
                 Cancel
               </Button>
               <Button type="submit" isLoading={actionLoading}>
-                Save Changes
+                Save changes
               </Button>
             </div>
           </form>
@@ -717,42 +698,36 @@ export const AdminPortalPage: React.FC = () => {
       <Modal
         isOpen={Boolean(editingWebsite)}
         onClose={() => setEditingWebsite(null)}
-        title="Edit Website Record"
-        description="Update website URL, domain, or scan status."
+        title="Edit website"
+        description="Update website metadata or scan status."
       >
         {editingWebsite && (
-          <form onSubmit={handleSaveWebsite} className="space-y-4 pt-2">
-            <div>
-              <label className="text-xs font-medium text-slate-300 block mb-1">Website Name</label>
-              <Input
-                value={editingWebsite.name}
-                onChange={(e) => setEditingWebsite({ ...editingWebsite, name: e.target.value })}
-                required
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-300 block mb-1">Domain</label>
-              <Input
-                value={editingWebsite.domain}
-                onChange={(e) => setEditingWebsite({ ...editingWebsite, domain: e.target.value })}
-                required
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-300 block mb-1">Full URL</label>
-              <Input
-                type="url"
-                value={editingWebsite.url}
-                onChange={(e) => setEditingWebsite({ ...editingWebsite, url: e.target.value })}
-                required
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-slate-300 block mb-1">Scan Status</label>
+          <form onSubmit={handleSaveWebsite} className="space-y-4 pt-1">
+            <Input
+              label="Website Name"
+              value={editingWebsite.name}
+              onChange={(e) => setEditingWebsite({ ...editingWebsite, name: e.target.value })}
+              required
+            />
+            <Input
+              label="Domain"
+              value={editingWebsite.domain}
+              onChange={(e) => setEditingWebsite({ ...editingWebsite, domain: e.target.value })}
+              required
+            />
+            <Input
+              label="URL"
+              type="url"
+              value={editingWebsite.url}
+              onChange={(e) => setEditingWebsite({ ...editingWebsite, url: e.target.value })}
+              required
+            />
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">Scan Status</label>
               <select
                 value={editingWebsite.scanStatus}
                 onChange={(e) => setEditingWebsite({ ...editingWebsite, scanStatus: e.target.value })}
-                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white"
+                className="h-9 w-full bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-md px-3 text-xs text-zinc-900 dark:text-white"
               >
                 <option value="PENDING">PENDING</option>
                 <option value="QUEUED">QUEUED</option>
@@ -763,12 +738,12 @@ export const AdminPortalPage: React.FC = () => {
               </select>
             </div>
 
-            <div className="flex justify-end gap-2 pt-4 border-t border-slate-800">
+            <div className="flex justify-end gap-2 pt-3 border-t border-zinc-200 dark:border-zinc-800">
               <Button type="button" variant="outline" onClick={() => setEditingWebsite(null)}>
                 Cancel
               </Button>
               <Button type="submit" isLoading={actionLoading}>
-                Save Changes
+                Save changes
               </Button>
             </div>
           </form>
@@ -779,26 +754,25 @@ export const AdminPortalPage: React.FC = () => {
       <Modal
         isOpen={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
-        title="Confirm Database Deletion"
-        description="This action is permanent and will delete the record directly from PostgreSQL."
+        title="Confirm deletion"
+        description="This action permanently removes the record from PostgreSQL."
         maxWidth="sm"
       >
         {deleteTarget && (
-          <div className="space-y-4 pt-2">
-            <div className="p-3 bg-rose-950/30 border border-rose-500/30 rounded-xl flex items-center gap-3">
-              <AlertTriangle className="h-5 w-5 text-rose-400 shrink-0" />
-              <p className="text-xs text-rose-200">
-                Are you sure you want to permanently delete{' '}
-                <strong className="text-white underline">{deleteTarget.name}</strong> from the database?
+          <div className="space-y-4 pt-1">
+            <div className="p-3 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 rounded-lg flex items-center gap-3">
+              <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
+              <p className="text-xs text-rose-700 dark:text-rose-200">
+                Permanently delete <strong className="font-semibold">{deleteTarget.name}</strong>?
               </p>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex justify-end gap-2 pt-1">
               <Button variant="outline" onClick={() => setDeleteTarget(null)}>
                 Cancel
               </Button>
               <Button variant="danger" onClick={handleConfirmDelete} isLoading={actionLoading}>
-                Delete Permanently
+                Delete
               </Button>
             </div>
           </div>

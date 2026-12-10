@@ -26,7 +26,6 @@ export const WebsitesListPage: React.FC = () => {
   const [scanStatus, setScanStatus] = useState('');
   const [isConfigured, setIsConfigured] = useState('');
 
-  // Delete modal state
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -45,7 +44,7 @@ export const WebsitesListPage: React.FC = () => {
       });
       setWebsites(res.data.data);
     } catch {
-      toast.error('Failed to load websites list.');
+      toast.error('Failed to load websites.');
     } finally {
       setLoading(false);
     }
@@ -58,10 +57,10 @@ export const WebsitesListPage: React.FC = () => {
   const handleTriggerScan = async (websiteId: string) => {
     try {
       await apiClient.post(`/api/scanner/${websiteId}/scan`);
-      toast.success('Scanner job initiated!');
+      toast.success('Scan started');
       loadWebsites();
     } catch {
-      toast.error('Failed to start scanner.');
+      toast.error('Failed to start scan.');
     }
   };
 
@@ -70,7 +69,7 @@ export const WebsitesListPage: React.FC = () => {
     setIsDeleting(true);
     try {
       await apiClient.delete(`/api/websites/${deleteId}`);
-      toast.success('Website deleted successfully.');
+      toast.success('Website deleted.');
       setDeleteId(null);
       loadWebsites();
     } catch {
@@ -85,9 +84,9 @@ export const WebsitesListPage: React.FC = () => {
       case 'COMPLETED':
         return <Badge variant="success">Completed</Badge>;
       case 'SCANNING':
-        return <Badge variant="info">Scanning...</Badge>;
+        return <Badge variant="info">Scanning</Badge>;
       case 'ANALYZING':
-        return <Badge variant="purple">AI Analyzing...</Badge>;
+        return <Badge variant="purple">Analyzing</Badge>;
       case 'QUEUED':
         return <Badge variant="warning">Queued</Badge>;
       case 'FAILED':
@@ -101,53 +100,55 @@ export const WebsitesListPage: React.FC = () => {
     <div className="space-y-6 text-left">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-white">Registered Websites</h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Manage your crawled domain properties, scanning pipelines, and dynamic profiles.
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
+            Websites
+          </h1>
+          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+            Manage domains, scan statuses, and business configurations.
           </p>
         </div>
-        <Button onClick={() => navigate('/websites/new')} leftIcon={<Plus className="h-4 w-4" />}>
-          Register New Website
+        <Button size="sm" onClick={() => navigate('/websites/new')} leftIcon={<Plus className="h-3.5 w-3.5" />}>
+          Add Website
         </Button>
       </div>
 
       <Card>
-        <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-slate-800">
-          <div className="w-full md:w-72">
+        <CardHeader className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-4 border-b border-zinc-200 dark:border-zinc-800">
+          <div className="w-full lg:w-72">
             <Input
-              placeholder="Search websites by name, URL..."
+              placeholder="Search by name or domain..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               leftIcon={<Search className="h-3.5 w-3.5" />}
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1.5 border border-slate-800 rounded-lg px-2.5 py-1.5 bg-slate-900 text-xs">
-              <Filter className="h-3.5 w-3.5 text-slate-400" />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 border border-zinc-200 dark:border-zinc-800 rounded-md px-2.5 h-9 bg-white dark:bg-zinc-950 text-xs">
+              <Filter className="h-3.5 w-3.5 text-zinc-400" />
               <select
                 value={scanStatus}
                 onChange={(e) => setScanStatus(e.target.value)}
-                className="bg-transparent text-slate-200 focus:outline-none cursor-pointer"
+                className="bg-transparent text-zinc-800 dark:text-zinc-200 focus:outline-none cursor-pointer"
               >
-                <option value="" className="bg-slate-900">All Scan Statuses</option>
-                <option value="COMPLETED" className="bg-slate-900">Completed</option>
-                <option value="SCANNING" className="bg-slate-900">Scanning</option>
-                <option value="ANALYZING" className="bg-slate-900">Analyzing</option>
-                <option value="PENDING" className="bg-slate-900">Pending</option>
-                <option value="FAILED" className="bg-slate-900">Failed</option>
+                <option value="" className="bg-white dark:bg-zinc-900">All scan statuses</option>
+                <option value="COMPLETED" className="bg-white dark:bg-zinc-900">Completed</option>
+                <option value="SCANNING" className="bg-white dark:bg-zinc-900">Scanning</option>
+                <option value="ANALYZING" className="bg-white dark:bg-zinc-900">Analyzing</option>
+                <option value="PENDING" className="bg-white dark:bg-zinc-900">Pending</option>
+                <option value="FAILED" className="bg-white dark:bg-zinc-900">Failed</option>
               </select>
             </div>
 
-            <div className="flex items-center gap-1.5 border border-slate-800 rounded-lg px-2.5 py-1.5 bg-slate-900 text-xs">
+            <div className="flex items-center gap-1.5 border border-zinc-200 dark:border-zinc-800 rounded-md px-2.5 h-9 bg-white dark:bg-zinc-950 text-xs">
               <select
                 value={isConfigured}
                 onChange={(e) => setIsConfigured(e.target.value)}
-                className="bg-transparent text-slate-200 focus:outline-none cursor-pointer"
+                className="bg-transparent text-zinc-800 dark:text-zinc-200 focus:outline-none cursor-pointer"
               >
-                <option value="" className="bg-slate-900">All Configurations</option>
-                <option value="true" className="bg-slate-900">Finalized</option>
-                <option value="false" className="bg-slate-900">Draft / Pending</option>
+                <option value="" className="bg-white dark:bg-zinc-900">All configurations</option>
+                <option value="true" className="bg-white dark:bg-zinc-900">Finalized</option>
+                <option value="false" className="bg-white dark:bg-zinc-900">Draft</option>
               </select>
             </div>
 
@@ -157,51 +158,53 @@ export const WebsitesListPage: React.FC = () => {
           </div>
         </CardHeader>
 
-        <CardContent className="pt-4">
+        <CardContent className="pt-2">
           {loading ? (
-            <div className="py-16 text-center text-xs text-slate-400">Loading websites...</div>
+            <div className="py-12 text-center text-xs text-zinc-500">Loading websites...</div>
           ) : websites.length === 0 ? (
-            <div className="py-16 text-center space-y-3">
-              <Globe className="h-10 w-10 text-slate-600 mx-auto" />
-              <h4 className="text-sm font-semibold text-white">No websites found</h4>
-              <p className="text-xs text-slate-400">Try adjusting your filters or register a new business domain.</p>
+            <div className="py-14 text-center space-y-2.5">
+              <Globe className="h-8 w-8 text-zinc-400 mx-auto" />
+              <h4 className="text-sm font-semibold text-zinc-900 dark:text-white">No websites found</h4>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Adjust your search filters or add a new domain.
+              </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+            <div className="overflow-x-auto -mx-4 sm:mx-0">
+              <table className="w-full min-w-[700px] text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-800 text-[11px] uppercase font-bold text-slate-400 tracking-wider">
-                    <th className="py-3 px-4">Domain Property</th>
-                    <th className="py-3 px-4">Industry / Vertical</th>
-                    <th className="py-3 px-4">Scan State</th>
-                    <th className="py-3 px-4">Schema Status</th>
-                    <th className="py-3 px-4">Date Added</th>
+                  <tr className="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                    <th className="py-3 px-4">Domain</th>
+                    <th className="py-3 px-4">Industry</th>
+                    <th className="py-3 px-4">Scan Status</th>
+                    <th className="py-3 px-4">Configuration</th>
+                    <th className="py-3 px-4">Added</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/40 text-xs">
+                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80 text-xs">
                   {websites.map((w) => (
-                    <tr key={w.id} className="hover:bg-slate-800/20 transition-colors">
-                      <td className="py-3.5 px-4">
-                        <span className="font-semibold text-white block">{w.name}</span>
+                    <tr key={w.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
+                      <td className="py-3 px-4">
+                        <span className="font-medium text-zinc-900 dark:text-white block">{w.name}</span>
                         <a
                           href={w.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[11px] text-slate-400 hover:text-blue-400 inline-flex items-center gap-1 mt-0.5"
+                          className="text-[11px] text-zinc-500 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 inline-flex items-center gap-1 mt-0.5"
                         >
                           <span>{w.domain}</span>
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       </td>
 
-                      <td className="py-3.5 px-4 font-medium text-slate-300">
-                        {w.businessProfile?.industry?.name || 'Pending Detection'}
+                      <td className="py-3 px-4 font-medium text-zinc-700 dark:text-zinc-300">
+                        {w.businessProfile?.industry?.name || 'Pending'}
                       </td>
 
-                      <td className="py-3.5 px-4">{getScanBadge(w.scanStatus)}</td>
+                      <td className="py-3 px-4">{getScanBadge(w.scanStatus)}</td>
 
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-4">
                         {w.isConfigured ? (
                           <Badge variant="success">Finalized</Badge>
                         ) : (
@@ -209,13 +212,13 @@ export const WebsitesListPage: React.FC = () => {
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4 text-slate-400">
+                      <td className="py-3 px-4 text-zinc-500 dark:text-zinc-400 tabular-nums">
                         {new Date(w.createdAt).toLocaleDateString()}
                       </td>
 
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          {w.scanStatus === 'PENDING' || w.scanStatus === 'FAILED' ? (
+                          {(w.scanStatus === 'PENDING' || w.scanStatus === 'FAILED') && (
                             <Button
                               variant="outline"
                               size="sm"
@@ -224,7 +227,7 @@ export const WebsitesListPage: React.FC = () => {
                             >
                               Scan
                             </Button>
-                          ) : null}
+                          )}
 
                           <Link to={`/websites/${w.id}`}>
                             <Button variant="ghost" size="sm" rightIcon={<ChevronRight className="h-3.5 w-3.5" />}>
@@ -234,7 +237,8 @@ export const WebsitesListPage: React.FC = () => {
 
                           <button
                             onClick={() => setDeleteId(w.id)}
-                            className="p-2 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
+                            aria-label={`Delete ${w.name}`}
+                            className="p-1.5 text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-md transition-colors cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -249,19 +253,18 @@ export const WebsitesListPage: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Delete Confirmation Modal */}
       <Modal
         isOpen={!!deleteId}
         onClose={() => setDeleteId(null)}
-        title="Delete Website"
-        description="Are you sure you want to delete this website? This action will permanently remove all crawled pages, AI profile data, and dynamic attribute records."
+        title="Delete website"
+        description="This permanently removes the website, crawled data, tracking telemetry, and configuration."
       >
-        <div className="flex justify-end gap-2 pt-4">
+        <div className="flex justify-end gap-2 pt-3">
           <Button variant="outline" onClick={() => setDeleteId(null)}>
             Cancel
           </Button>
           <Button variant="danger" isLoading={isDeleting} onClick={handleDelete}>
-            Confirm Deletion
+            Delete website
           </Button>
         </div>
       </Modal>

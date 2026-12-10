@@ -22,7 +22,7 @@ export const VerifyEmailPage: React.FC = () => {
       .post('/api/auth/verify-email', { token })
       .then((res) => {
         setStatus('success');
-        setMessage(res.data?.message || 'Email verified successfully!');
+        setMessage(res.data?.message || 'Email verified successfully.');
       })
       .catch((err) => {
         setStatus('error');
@@ -31,37 +31,37 @@ export const VerifyEmailPage: React.FC = () => {
   }, [token]);
 
   return (
-    <div className="space-y-6 text-center">
+    <div className="space-y-5 text-center">
       {status === 'verifying' && (
-        <div className="space-y-4 p-8">
-          <Loader2 className="mx-auto h-12 w-12 text-blue-500 animate-spin" />
-          <h2 className="text-xl font-bold text-white">Verifying Email Address</h2>
-          <p className="text-xs text-slate-400">Please wait while we validate your security token...</p>
+        <div className="space-y-3 py-6">
+          <Loader2 className="mx-auto h-8 w-8 text-blue-600 animate-spin" />
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">Verifying email address</h2>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">Validating your verification token...</p>
         </div>
       )}
 
       {status === 'success' && (
-        <div className="space-y-4 rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-8">
-          <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-400" />
-          <h2 className="text-2xl font-bold text-white">Email Confirmed!</h2>
-          <p className="text-sm text-slate-300">{message}</p>
-          <div className="pt-2">
+        <div className="space-y-4 rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 p-6">
+          <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600 dark:text-emerald-400" />
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">Email confirmed</h2>
+          <p className="text-xs text-zinc-600 dark:text-zinc-300">{message}</p>
+          <div className="pt-1">
             <Link to="/dashboard">
-              <Button className="w-full">Proceed to Dashboard</Button>
+              <Button className="w-full">Go to dashboard</Button>
             </Link>
           </div>
         </div>
       )}
 
       {status === 'error' && (
-        <div className="space-y-4 rounded-xl border border-rose-500/30 bg-rose-950/20 p-8">
-          <AlertCircle className="mx-auto h-14 w-14 text-rose-400" />
-          <h2 className="text-2xl font-bold text-white">Verification Failed</h2>
-          <p className="text-sm text-slate-300">{message}</p>
-          <div className="pt-2">
+        <div className="space-y-4 rounded-lg border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 p-6">
+          <AlertCircle className="mx-auto h-10 w-10 text-rose-600 dark:text-rose-400" />
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">Verification failed</h2>
+          <p className="text-xs text-zinc-600 dark:text-zinc-300">{message}</p>
+          <div className="pt-1">
             <Link to="/login">
               <Button variant="outline" className="w-full">
-                Go to Sign In
+                Go to sign in
               </Button>
             </Link>
           </div>
@@ -70,4 +70,3 @@ export const VerifyEmailPage: React.FC = () => {
     </div>
   );
 };
-
