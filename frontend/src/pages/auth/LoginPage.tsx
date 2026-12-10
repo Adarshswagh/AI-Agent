@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, Lock, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Mail, Lock, ArrowRight } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../components/ui/Toast';
 
 export const LoginPage: React.FC = () => {
-  const [email, setEmail] = useState('adin@example.com');
-  const [password, setPassword] = useState('Admin@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -41,40 +41,13 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handleFillAdmin = () => {
-    setEmail('adin@example.com');
-    setPassword('Admin@123');
-    toast.info('Admin credentials filled');
-  };
-
   return (
     <div className="space-y-5 text-left">
       <div className="space-y-1.5">
         <h2 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-white">Sign in to WebPilot</h2>
         <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
-          Enter your credentials to access your organization workspace or platform console.
+          Enter your credentials to access your organization workspace.
         </p>
-      </div>
-
-      {/* Platform Admin Credentials Reference */}
-      <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-3 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">
-            <ShieldCheck className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
-            <span>Platform Admin Access</span>
-          </span>
-          <button
-            type="button"
-            onClick={handleFillAdmin}
-            className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-          >
-            Fill credentials
-          </button>
-        </div>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-[11px] font-mono text-zinc-600 dark:text-zinc-400 bg-white dark:bg-zinc-900 px-2.5 py-1.5 rounded-md border border-zinc-200 dark:border-zinc-800">
-          <span>Email: <strong className="text-zinc-900 dark:text-zinc-100">adin@example.com</strong></span>
-          <span>Pass: <strong className="text-zinc-900 dark:text-zinc-100">Admin@123</strong></span>
-        </div>
       </div>
 
       {error && (

@@ -42,6 +42,7 @@ export const DynamicFormRenderer: React.FC<DynamicFormRendererProps> = ({
   const [newFieldType, setNewFieldType] = useState('TEXT');
   const [newFieldRequired, setNewFieldRequired] = useState(false);
   const [newFieldDesc, setNewFieldDesc] = useState('');
+  const [newFieldOptions, setNewFieldOptions] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleCreateCustomField = async (e: React.FormEvent) => {
@@ -54,12 +55,24 @@ export const DynamicFormRenderer: React.FC<DynamicFormRendererProps> = ({
         ? newFieldKey.toLowerCase().replace(/[^a-z0-9_]/g, '_')
         : newFieldLabel.toLowerCase().replace(/[^a-z0-9_]/g, '_');
 
+      const parsedOptions = ['SELECT', 'MULTI_SELECT', 'RADIO'].includes(newFieldType) && newFieldOptions.trim()
+        ? newFieldOptions
+            .split(',')
+            .map((opt) => opt.trim())
+            .filter(Boolean)
+            .map((opt) => ({
+              label: opt,
+              value: opt.toLowerCase().replace(/[^a-z0-9_]/g, '_'),
+            }))
+        : undefined;
+
       await onAddCustomField({
         fieldKey: key,
         fieldLabel: newFieldLabel,
         fieldType: newFieldType,
         isRequired: newFieldRequired,
         description: newFieldDesc,
+        options: parsedOptions,
         displayOrder: fields.length + 1,
       });
 
@@ -68,6 +81,7 @@ export const DynamicFormRenderer: React.FC<DynamicFormRendererProps> = ({
       setNewFieldLabel('');
       setNewFieldType('TEXT');
       setNewFieldDesc('');
+      setNewFieldOptions('');
       setNewFieldRequired(false);
     } finally {
       setIsSubmitting(false);
@@ -210,6 +224,63 @@ export const DynamicFormRenderer: React.FC<DynamicFormRendererProps> = ({
                   />
                 )}
 
+                {field.fieldType === 'MULTI_SELECT' && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {(field.options || []).map((opt) => {
+                      const selectedList = Array.isArray(currentVal) ? (currentVal as string[]) : [];
+                      const isChecked = selectedList.includes(opt.value);
+                      return (
+                        <label
+                          key={opt.value}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs cursor-pointer transition-colors ${
+                            isChecked
+                              ? 'bg-blue-600/10 border-blue-500 text-blue-600 dark:text-blue-400'
+                              : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            disabled={readOnly}
+                            checked={isChecked}
+                            onChange={(e) => {
+                              const next = e.target.checked
+                                ? [...selectedList, opt.value]
+                                : selectedList.filter((v) => v !== opt.value);
+                              onChange(field.fieldKey, next);
+                            }}
+                            className="sr-only"
+                          />
+                          <span>{opt.label}</span>
+                        </label>
+                      );
+                    })}
+                    {(field.options || []).length === 0 && (
+                      <span className="text-[11px] text-zinc-400">No options configured</span>
+                    )}
+                  </div>
+                )}
+
+                {field.fieldType === 'RADIO' && (
+                  <div className="flex flex-wrap gap-3 pt-1">
+                    {(field.options || []).map((opt) => (
+                      <label key={opt.value} className="inline-flex items-center gap-1.5 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                        <input
+                          type="radio"
+                          name={`radio_${field.fieldKey}`}
+                          disabled={readOnly}
+                          checked={String(currentVal) === opt.value}
+                          onChange={() => onChange(field.fieldKey, opt.value)}
+                          className="border-zinc-300 dark:border-zinc-700 text-blue-600 focus:ring-0"
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    ))}
+                    {(field.options || []).length === 0 && (
+                      <span className="text-[11px] text-zinc-400">No options configured</span>
+                    )}
+                  </div>
+                )}
+
                 {(field.fieldType === 'CHECKBOX' || field.fieldType === 'BOOLEAN') && (
                   <label className="flex items-center gap-2 pt-1 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
                     <input
@@ -262,11 +333,24 @@ export const DynamicFormRenderer: React.FC<DynamicFormRendererProps> = ({
               { label: 'Long Textarea', value: 'TEXTAREA' },
               { label: 'Numeric Quantity', value: 'NUMBER' },
               { label: 'Currency ($)', value: 'CURRENCY' },
+              { label: 'Dropdown Select', value: 'SELECT' },
+              { label: 'Multi-Select Tags', value: 'MULTI_SELECT' },
+              { label: 'Radio Choice', value: 'RADIO' },
               { label: 'URL / Link', value: 'URL' },
               { label: 'Calendar Date', value: 'DATE' },
               { label: 'Boolean (Yes/No)', value: 'BOOLEAN' },
             ]}
           />
+
+          {['SELECT', 'MULTI_SELECT', 'RADIO'].includes(newFieldType) && (
+            <Input
+              label="Choices (Comma-separated)"
+              placeholder="e.g. Standard, Express, Overnight"
+              required
+              value={newFieldOptions}
+              onChange={(e) => setNewFieldOptions(e.target.value)}
+            />
+          )}
 
           <Input
             label="Helper Text (Optional)"

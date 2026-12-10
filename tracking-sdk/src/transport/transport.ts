@@ -7,6 +7,8 @@ export class TransportManager {
   private maxBatchSize: number;
   private timer: number | null = null;
   private isFlushing = false;
+  private retryCount = 0;
+  private nextRetryAt = 0;
   private debug = false;
 
   constructor(
@@ -39,7 +41,7 @@ export class TransportManager {
   private startBatchTimer(): void {
     if (typeof window === 'undefined') return;
     this.timer = window.setInterval(() => {
-      if (this.queue.length > 0) {
+      if (this.queue.length > 0 && Date.now() >= this.nextRetryAt) {
         this.flush();
       }
     }, this.batchIntervalMs);
@@ -47,6 +49,7 @@ export class TransportManager {
 
   public async flush(): Promise<void> {
     if (this.isFlushing || this.queue.length === 0) return;
+    if (Date.now() < this.nextRetryAt) return;
     this.isFlushing = true;
 
     const batch = this.queue.splice(0, this.maxBatchSize);
@@ -66,12 +69,19 @@ export class TransportManager {
         throw new Error(`HTTP error ${response.status}`);
       }
 
+      this.retryCount = 0;
+      this.nextRetryAt = 0;
+
       if (this.debug) {
         console.log(`[WebPilot SDK] Successfully flushed batch of ${batch.length} events.`);
       }
     } catch (err) {
+      this.retryCount = Math.min(this.retryCount + 1, 5);
+      const backoffMs = Math.min(30000, 1000 * Math.pow(2, this.retryCount));
+      this.nextRetryAt = Date.now() + backoffMs;
+
       if (this.debug) {
-        console.warn('[WebPilot SDK] Batch delivery failed, re-queueing events:', err);
+        console.warn(`[WebPilot SDK] Batch delivery failed, retrying in ${backoffMs}ms:`, err);
       }
       // Re-queue events with limit to prevent unbounded memory growth
       if (this.queue.length < 100) {

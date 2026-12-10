@@ -23,6 +23,8 @@ import {
   Eye,
   ChevronRight,
   AlertCircle,
+  Trash2,
+  Plus,
 } from 'lucide-react';
 import {
   AreaChart,
@@ -48,8 +50,13 @@ const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').r
 
 export const AnalyticsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'overview' | 'visitors' | 'pages' | 'live' | 'funnel' | 'events' | 'sdk'>('overview');
-  const [range, setRange] = useState<'today' | 'yesterday' | '7d' | '30d' | '90d'>('30d');
+  const [range, setRange] = useState<'today' | 'yesterday' | '7d' | '30d' | '90d' | 'custom'>('30d');
+  const [customStart, setCustomStart] = useState<string>('');
+  const [customEnd, setCustomEnd] = useState<string>('');
+  const [deviceFilter, setDeviceFilter] = useState<string>('all');
+  const [visitorTypeFilter, setVisitorTypeFilter] = useState<'all' | 'new' | 'returning'>('all');
   const [selectedWebsiteId, setSelectedWebsiteId] = useState<string>('');
+  const [lastUpdated, setLastUpdated] = useState<string>('');
 
   // Data states
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -65,9 +72,18 @@ export const AnalyticsPage: React.FC = () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [devices, setDevices] = useState<any[]>([]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [environmentStats, setEnvironmentStats] = useState<{ browsers: any[]; operatingSystems: any[] }>({
+    browsers: [],
+    operatingSystems: [],
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [events, setEvents] = useState<any[]>([]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [funnel, setFunnel] = useState<any[]>([]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [conversionGoals, setConversionGoals] = useState<any[]>([]);
+  const [newGoalEventName, setNewGoalEventName] = useState('');
+  const [savingGoal, setSavingGoal] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [journeys, setJourneys] = useState<any[]>([]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -76,6 +92,7 @@ export const AnalyticsPage: React.FC = () => {
   const [visitors, setVisitors] = useState<any[]>([]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [inspectingVisitor, setInspectingVisitor] = useState<any | null>(null);
+  const [deletingVisitor, setDeletingVisitor] = useState(false);
   const [visitorSearch, setVisitorSearch] = useState<string>('');
   const [pageSearch, setPageSearch] = useState<string>('');
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -117,6 +134,7 @@ export const AnalyticsPage: React.FC = () => {
       const targetRange = currentRange || range;
 
       if (!targetSiteId) return;
+      if (targetRange === 'custom' && !customStart) return;
       setLoading(true);
 
       try {
@@ -124,41 +142,57 @@ export const AnalyticsPage: React.FC = () => {
           range: targetRange,
           websiteId: targetSiteId,
         });
+        if (targetRange === 'custom' && customStart) queryParams.set('startDate', customStart);
+        if (targetRange === 'custom' && customEnd) queryParams.set('endDate', customEnd);
+        if (deviceFilter !== 'all') queryParams.set('deviceType', deviceFilter);
+        if (visitorTypeFilter !== 'all') queryParams.set('visitorType', visitorTypeFilter);
 
         const [
           overviewRes,
           timeseriesRes,
           sourcesRes,
           pagesRes,
-          devicesRes,
+          envRes,
           eventsRes,
           funnelRes,
           journeysRes,
           liveRes,
           visitorsRes,
+          goalsRes,
         ] = await Promise.allSettled([
           apiClient.get(`/api/analytics/overview?${queryParams.toString()}`),
           apiClient.get(`/api/analytics/timeseries?${queryParams.toString()}`),
           apiClient.get(`/api/analytics/sources?${queryParams.toString()}`),
           apiClient.get(`/api/analytics/pages?${queryParams.toString()}`),
-          apiClient.get(`/api/analytics/devices?${queryParams.toString()}`),
+          apiClient.get(`/api/analytics/environment?${queryParams.toString()}`),
           apiClient.get(`/api/analytics/events?${queryParams.toString()}`),
           apiClient.get(`/api/analytics/funnel?${queryParams.toString()}`),
           apiClient.get(`/api/analytics/journeys?${queryParams.toString()}`),
           apiClient.get(`/api/analytics/live?${queryParams.toString()}`),
           apiClient.get(`/api/analytics/visitors?${queryParams.toString()}`),
+          apiClient.get(`/api/analytics/conversions?websiteId=${targetSiteId}`),
         ]);
 
         if (overviewRes.status === 'fulfilled') setOverview(overviewRes.value.data.data);
         if (timeseriesRes.status === 'fulfilled') setTimeseries(timeseriesRes.value.data.data);
         if (sourcesRes.status === 'fulfilled') setSources(sourcesRes.value.data.data);
         if (pagesRes.status === 'fulfilled') setPages(pagesRes.value.data.data);
-        if (devicesRes.status === 'fulfilled') setDevices(devicesRes.value.data.data);
+        if (envRes.status === 'fulfilled') {
+          const envData = envRes.value.data.data;
+          setDevices(envData?.devices || []);
+          setEnvironmentStats({
+            browsers: envData?.browsers || [],
+            operatingSystems: envData?.operatingSystems || [],
+          });
+        }
         if (eventsRes.status === 'fulfilled') setEvents(eventsRes.value.data.data);
         if (funnelRes.status === 'fulfilled') setFunnel(funnelRes.value.data.data);
         if (journeysRes.status === 'fulfilled') setJourneys(journeysRes.value.data.data);
         if (liveRes.status === 'fulfilled') setLiveStats(liveRes.value.data.data);
         if (visitorsRes.status === 'fulfilled') setVisitors(visitorsRes.value.data.data || []);
+        if (goalsRes.status === 'fulfilled') setConversionGoals(goalsRes.value.data.data || []);
+
+        setLastUpdated(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
 
         try {
           const statusRes = await apiClient.get(`/api/v1/tracking/status?siteId=${targetSiteId}`);
@@ -172,14 +206,58 @@ export const AnalyticsPage: React.FC = () => {
         setLoading(false);
       }
     },
-    [selectedWebsiteId, range]
+    [selectedWebsiteId, range, customStart, customEnd, deviceFilter, visitorTypeFilter]
   );
 
   useEffect(() => {
     if (selectedWebsiteId) {
       loadAnalytics(selectedWebsiteId, range);
     }
-  }, [selectedWebsiteId, range, loadAnalytics]);
+  }, [selectedWebsiteId, range, customStart, customEnd, deviceFilter, visitorTypeFilter, loadAnalytics]);
+
+  const handleSaveConversionGoal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedWebsiteId || !newGoalEventName.trim()) return;
+    setSavingGoal(true);
+    try {
+      await apiClient.post('/api/analytics/conversions', {
+        websiteId: selectedWebsiteId,
+        eventName: newGoalEventName.trim(),
+        isConversion: true,
+      });
+      toast.success('Conversion event configured');
+      setNewGoalEventName('');
+      await loadAnalytics();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error?.message || 'Failed to save conversion goal');
+    } finally {
+      setSavingGoal(false);
+    }
+  };
+
+  const handleDeleteConversionGoal = async (id: string) => {
+    try {
+      await apiClient.delete(`/api/analytics/conversions/${id}`);
+      toast.success('Conversion goal removed');
+      await loadAnalytics();
+    } catch {
+      toast.error('Failed to remove conversion goal');
+    }
+  };
+
+  const handleDeleteVisitor = async (visitorId: string) => {
+    setDeletingVisitor(true);
+    try {
+      await apiClient.delete(`/api/analytics/visitors/${visitorId}`);
+      toast.success('Visitor telemetry erased');
+      setInspectingVisitor(null);
+      await loadAnalytics();
+    } catch {
+      toast.error('Failed to erase visitor record');
+    } finally {
+      setDeletingVisitor(false);
+    }
+  };
 
   const activeWebsite = websites.find((s) => s.id === selectedWebsiteId);
   const siteTrackingId = activeWebsite?.trackingSiteId || activeWebsite?.id || 'YOUR_SITE_ID';
@@ -279,7 +357,7 @@ export const AnalyticsPage: React.FC = () => {
               )}
             </div>
             <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
-              First-party visitor, session, and page telemetry.
+              First-party visitor, session, and page telemetry{lastUpdated ? ` • Updated ${lastUpdated}` : ''}.
             </p>
           </div>
         </div>
@@ -290,7 +368,7 @@ export const AnalyticsPage: React.FC = () => {
             value={selectedWebsiteId}
             onChange={(e) => setSelectedWebsiteId(e.target.value)}
             disabled={websites.length === 0}
-            className="h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none max-w-full sm:max-w-[240px]"
+            className="h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none max-w-full sm:max-w-[220px]"
           >
             {websites.length === 0 ? (
               <option value="">No websites registered</option>
@@ -303,8 +381,31 @@ export const AnalyticsPage: React.FC = () => {
             )}
           </select>
 
+          <select
+            value={deviceFilter}
+            onChange={(e) => setDeviceFilter(e.target.value)}
+            aria-label="Filter by device"
+            className="h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none"
+          >
+            <option value="all">All Devices</option>
+            <option value="desktop">Desktop</option>
+            <option value="mobile">Mobile</option>
+            <option value="tablet">Tablet</option>
+          </select>
+
+          <select
+            value={visitorTypeFilter}
+            onChange={(e) => setVisitorTypeFilter(e.target.value as 'all' | 'new' | 'returning')}
+            aria-label="Filter by visitor type"
+            className="h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none"
+          >
+            <option value="all">All Visitors</option>
+            <option value="new">New Visitors</option>
+            <option value="returning">Returning</option>
+          </select>
+
           <div className="flex items-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 p-0.5 text-xs overflow-x-auto max-w-full">
-            {(['today', 'yesterday', '7d', '30d', '90d'] as const).map((r) => (
+            {(['today', 'yesterday', '7d', '30d', '90d', 'custom'] as const).map((r) => (
               <button
                 key={r}
                 onClick={() => setRange(r)}
@@ -315,10 +416,28 @@ export const AnalyticsPage: React.FC = () => {
                     : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
                 )}
               >
-                {r === 'today' ? 'Today' : r === 'yesterday' ? 'Yesterday' : r.toUpperCase()}
+                {r === 'today' ? 'Today' : r === 'yesterday' ? 'Yesterday' : r === 'custom' ? 'Custom' : r.toUpperCase()}
               </button>
             ))}
           </div>
+
+          {range === 'custom' && (
+            <div className="flex items-center gap-1.5 text-xs">
+              <input
+                type="date"
+                value={customStart}
+                onChange={(e) => setCustomStart(e.target.value)}
+                className="h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 text-xs text-zinc-800 dark:text-zinc-200"
+              />
+              <span className="text-zinc-400">to</span>
+              <input
+                type="date"
+                value={customEnd}
+                onChange={(e) => setCustomEnd(e.target.value)}
+                className="h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 text-xs text-zinc-800 dark:text-zinc-200"
+              />
+            </div>
+          )}
 
           <Button variant="outline" size="sm" onClick={() => loadAnalytics()} isLoading={loading} aria-label="Refresh analytics">
             <RefreshCw className="h-3.5 w-3.5" />
@@ -792,6 +911,7 @@ export const AnalyticsPage: React.FC = () => {
                       <th className="py-3 px-4">Page Path & Title</th>
                       <th className="py-3 px-4">Pageviews</th>
                       <th className="py-3 px-4 text-center">Visitors</th>
+                      <th className="py-3 px-4 text-center">Entries / Exits</th>
                       <th className="py-3 px-4 text-center">Avg Time</th>
                       <th className="py-3 px-4 text-center">Bounce Rate</th>
                       <th className="py-3 px-4 text-right">Last Visited</th>
@@ -812,7 +932,7 @@ export const AnalyticsPage: React.FC = () => {
                       if (filtered.length === 0) {
                         return (
                           <tr>
-                            <td colSpan={6} className="py-12 text-center text-zinc-500">
+                            <td colSpan={7} className="py-12 text-center text-zinc-500">
                               <FileText className="h-7 w-7 mx-auto mb-2 opacity-40" />
                               <p className="font-medium text-zinc-700 dark:text-zinc-300">No pages recorded yet.</p>
                               <p className="text-[11px] mt-1">Visit pages on your site with the SDK installed to log pageviews.</p>
@@ -862,6 +982,9 @@ export const AnalyticsPage: React.FC = () => {
                           </td>
                           <td className="py-3 px-4 text-center font-semibold text-zinc-900 dark:text-white tabular-nums">
                             {p.uniqueVisitors || 1}
+                          </td>
+                          <td className="py-3 px-4 text-center text-zinc-600 dark:text-zinc-400 tabular-nums">
+                            {p.entries ?? 0} / {p.exits ?? 0}
                           </td>
                           <td className="py-3 px-4 text-center text-zinc-700 dark:text-zinc-300 tabular-nums">
                             {formatDuration(p.avgDuration)}
@@ -938,6 +1061,60 @@ export const AnalyticsPage: React.FC = () => {
               );
             })}
           </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle>Browsers</CardTitle>
+                <CardDescription>Session distribution by web browser.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2.5 text-xs">
+                  {environmentStats.browsers.length > 0 ? (
+                    environmentStats.browsers.map((b, idx) => (
+                      <div key={idx} className="space-y-1">
+                        <div className="flex justify-between font-medium">
+                          <span className="text-zinc-800 dark:text-zinc-200">{b.name}</span>
+                          <span className="text-zinc-500 tabular-nums">{b.count} ({b.percentage}%)</span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                          <div className="h-full bg-blue-600 rounded-full" style={{ width: `${b.percentage}%` }} />
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-zinc-500 py-4 text-center">No browser telemetry yet.</p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle>Operating Systems</CardTitle>
+                <CardDescription>Client operating system breakdown.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2.5 text-xs">
+                  {environmentStats.operatingSystems.length > 0 ? (
+                    environmentStats.operatingSystems.map((os, idx) => (
+                      <div key={idx} className="space-y-1">
+                        <div className="flex justify-between font-medium">
+                          <span className="text-zinc-800 dark:text-zinc-200">{os.name}</span>
+                          <span className="text-zinc-500 tabular-nums">{os.count} ({os.percentage}%)</span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                          <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${os.percentage}%` }} />
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-zinc-500 py-4 text-center">No OS telemetry yet.</p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       )}
 
@@ -945,13 +1122,49 @@ export const AnalyticsPage: React.FC = () => {
       {activeTab === 'funnel' && (
         <div className="space-y-6">
           <Card>
-            <CardHeader>
-              <CardTitle>Conversion Funnel</CardTitle>
-              <CardDescription>
-                Progression from initial visit through engagement and conversion.
-              </CardDescription>
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <CardTitle>Conversion Funnel &amp; Custom Goals</CardTitle>
+                <CardDescription>
+                  Progression from initial visit through engagement and configured conversion goals.
+                </CardDescription>
+              </div>
+              <form onSubmit={handleSaveConversionGoal} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  placeholder="Conversion event (e.g. purchase)"
+                  value={newGoalEventName}
+                  onChange={(e) => setNewGoalEventName(e.target.value)}
+                  className="h-8 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2.5 text-xs text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:border-blue-600"
+                />
+                <Button type="submit" size="sm" variant="outline" isLoading={savingGoal} leftIcon={<Plus className="h-3.5 w-3.5" />}>
+                  Add Goal
+                </Button>
+              </form>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-5">
+              {conversionGoals.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-zinc-200 dark:border-zinc-800">
+                  <span className="text-[11px] font-medium text-zinc-500">Active Conversion Events:</span>
+                  {conversionGoals.map((goal) => (
+                    <span
+                      key={goal.id}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-[11px] font-mono text-blue-700 dark:text-blue-300"
+                    >
+                      {goal.eventName}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteConversionGoal(goal.id)}
+                        className="text-blue-500 hover:text-rose-500 cursor-pointer"
+                        title="Remove conversion goal"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
               <div className="space-y-4">
                 {funnel.map((step, idx) => (
                   <div key={idx} className="space-y-1.5">
@@ -1532,6 +1745,21 @@ export const AnalyticsPage: React.FC = () => {
                   <p className="text-xs text-zinc-500 py-4 text-center">No events logged for this visitor.</p>
                 )}
               </div>
+            </div>
+
+            <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+              <p className="text-[11px] text-zinc-500">
+                DPDP / Privacy Compliance: permanently erase this visitor&apos;s sessions and event history.
+              </p>
+              <Button
+                variant="danger"
+                size="sm"
+                isLoading={deletingVisitor}
+                onClick={() => handleDeleteVisitor(inspectingVisitor.id)}
+                leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+              >
+                Delete Visitor Data
+              </Button>
             </div>
           </div>
         )}

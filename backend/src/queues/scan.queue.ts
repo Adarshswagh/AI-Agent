@@ -1,11 +1,11 @@
 import { Queue, Worker, Job } from 'bullmq';
 import axios from 'axios';
-import { redisConfig, redisClient } from '../config/redis';
+import { redisConfig } from '../config/redis';
 import { prisma } from '../config/database';
 import { crawlerService } from '../modules/scanner/crawler.service';
 import { env } from '../config/env';
 import { logger } from '../utils/logger';
-import { ScanStatus } from '@prisma/client';
+import { ScanStatus, FieldType } from '@prisma/client';
 
 export interface ScanJobData {
   websiteId: string;
@@ -101,15 +101,62 @@ export async function processScanJob(jobData: ScanJobData): Promise<void> {
       };
     }
 
-    // 5. Match Industry from Database
+    // 5. Match or dynamically create Industry from AI output
+    const targetSlug = (aiResponse.industry_slug || 'other').toLowerCase();
     let industry = await prisma.industry.findUnique({
-      where: { slug: aiResponse.industry_slug },
+      where: { slug: targetSlug },
     });
+
+    if (!industry && aiResponse.industry && targetSlug !== 'other') {
+      industry = await prisma.industry.create({
+        data: {
+          name: String(aiResponse.industry),
+          slug: targetSlug,
+          description: aiResponse.business_description || `AI-discovered industry: ${aiResponse.industry}`,
+        },
+      });
+    }
 
     if (!industry) {
       industry = await prisma.industry.findFirst({
         where: { slug: 'other' },
       });
+    }
+
+    // 5b. Persist any AI-suggested dynamic fields for this organization & industry if missing
+    if (Array.isArray(aiResponse.suggested_dynamic_fields) && aiResponse.suggested_dynamic_fields.length > 0) {
+      const existingDefs = await prisma.dynamicFieldDefinition.findMany({
+        where: {
+          OR: [
+            { organizationId, industryId: industry?.id || undefined },
+            { organizationId: null, industryId: industry?.id || undefined },
+          ],
+        },
+        select: { fieldKey: true },
+      });
+      const existingKeys = new Set(existingDefs.map((d) => d.fieldKey));
+      const allowedTypes = new Set(Object.values(FieldType));
+
+      for (let i = 0; i < aiResponse.suggested_dynamic_fields.length; i++) {
+        const sf = aiResponse.suggested_dynamic_fields[i];
+        if (!sf?.key || !sf?.label || existingKeys.has(sf.key)) continue;
+
+        const mappedType = String(sf.type || 'TEXT').toUpperCase() as FieldType;
+        const safeType = allowedTypes.has(mappedType) ? mappedType : FieldType.TEXT;
+
+        await prisma.dynamicFieldDefinition.create({
+          data: {
+            organizationId,
+            industryId: industry?.id || null,
+            fieldKey: sf.key,
+            fieldLabel: sf.label,
+            fieldType: safeType,
+            isRequired: Boolean(sf.required),
+            options: sf.options || undefined,
+            displayOrder: i + 1,
+          },
+        }).catch(() => {});
+      }
     }
 
     // 6. Save BusinessProfile
@@ -187,8 +234,7 @@ export let scanWorker: Worker<ScanJobData> | null = null;
 
 if (!env.USE_IN_MEMORY_REDIS) {
   scanQueue = new Queue<ScanJobData>(SCAN_QUEUE_NAME, {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    connection: redisClient as any,
+    connection: redisConfig,
     defaultJobOptions: {
       attempts: 2,
       backoff: { type: 'exponential', delay: 2000 },
@@ -203,8 +249,7 @@ if (!env.USE_IN_MEMORY_REDIS) {
       await processScanJob(job.data);
     },
     {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      connection: redisClient as any,
+      connection: redisConfig,
       concurrency: 2,
     }
   );

@@ -25,21 +25,62 @@ export interface CrawlResult {
 const USER_AGENT = 'WebPilot-Bot/1.0 (+https://webpilot.ai; autonomous SaaS scanner)';
 
 export class CrawlerService {
+  /**
+   * Perform an HTTP GET with manual redirect handling so every redirect target
+   * is validated by validateSafeUrl (prevents 3xx SSRF bypass).
+   */
+  private async safeFetch(url: string, acceptHeader: string, maxRedirects: number = 3) {
+    let current = url;
+    for (let hop = 0; hop <= maxRedirects; hop++) {
+      const check = await validateSafeUrl(current);
+      if (!check.valid) {
+        throw new Error(`SSRF / URL Safety Block: ${check.reason}`);
+      }
+
+      const response = await axios.get(current, {
+        timeout: 10000,
+        maxContentLength: 3 * 1024 * 1024,
+        maxRedirects: 0,
+        validateStatus: (status) => status >= 200 && status < 400,
+        headers: {
+          'User-Agent': USER_AGENT,
+          Accept: acceptHeader,
+        },
+      });
+
+      if (response.status >= 300 && response.status < 400 && response.headers.location) {
+        current = new URL(response.headers.location, current).toString();
+        continue;
+      }
+
+      return { response, finalUrl: current };
+    }
+
+    throw new Error('Too many redirects encountered while crawling URL.');
+  }
+
   private async checkRobotsAllowed(baseUrl: string): Promise<boolean> {
     try {
       const robotsUrl = new URL('/robots.txt', baseUrl).toString();
+      const check = await validateSafeUrl(robotsUrl);
+      if (!check.valid) return false;
+
       const res = await axios.get(robotsUrl, {
         timeout: 5000,
+        maxRedirects: 0,
+        maxContentLength: 256 * 1024,
         headers: { 'User-Agent': USER_AGENT },
         validateStatus: (status) => status < 500,
       });
 
       if (res.status === 200 && typeof res.data === 'string') {
-        const text = res.data.toLowerCase();
-        if (text.includes('user-agent: *') && text.includes('disallow: /')) {
-          const lines = text.split('\n').map((l) => l.trim());
-          const starIndex = lines.indexOf('user-agent: *');
-          if (starIndex !== -1 && lines[starIndex + 1] === 'disallow: /') {
+        const lines = res.data.toLowerCase().split('\n').map((l) => l.trim());
+        let inWildcardAgent = false;
+        for (const line of lines) {
+          if (line.startsWith('user-agent:')) {
+            const agent = line.replace('user-agent:', '').trim();
+            inWildcardAgent = agent === '*' || agent.includes('webpilot-bot');
+          } else if (inWildcardAgent && line === 'disallow: /') {
             return false;
           }
         }
@@ -58,7 +99,7 @@ export class CrawlerService {
 
     const isAllowed = await this.checkRobotsAllowed(targetUrl);
     if (!isAllowed) {
-      logger.warn({ targetUrl }, 'Robots.txt restricts root crawling. Proceeding cautiously with home page only.');
+      throw new Error('Crawling disallowed by target website robots.txt (Disallow: /).');
     }
 
     const visitedUrls = new Set<string>();
@@ -81,21 +122,17 @@ export class CrawlerService {
       visitedUrls.add(currentUrl);
 
       try {
-        const response = await axios.get(currentUrl, {
-          timeout: 10000,
-          maxContentLength: 3 * 1024 * 1024,
-          headers: {
-            'User-Agent': USER_AGENT,
-            Accept: 'text/html,application/xhtml+xml',
-          },
-        });
+        const { response, finalUrl } = await this.safeFetch(
+          currentUrl,
+          'text/html,application/xhtml+xml'
+        );
 
         const contentType = String(response.headers['content-type'] || '');
         if (!contentType.includes('text/html')) {
           continue;
         }
 
-        pagesCrawledUrls.push(currentUrl);
+        pagesCrawledUrls.push(finalUrl);
         const $ = cheerio.load(response.data);
 
         $('script, style, noscript, iframe, svg').remove();

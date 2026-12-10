@@ -13,6 +13,12 @@ import { WebsiteDetailsPage } from '../pages/websites/WebsiteDetailsPage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
 import { AdminPortalPage } from '../pages/admin/AdminPortalPage';
 import { AnalyticsPage } from '../pages/analytics/AnalyticsPage';
+import { AIOverviewPage } from '../pages/ai-intelligence/AIOverviewPage';
+import { BusinessUnderstandingPage } from '../pages/ai-intelligence/BusinessUnderstandingPage';
+import { BehaviourAnalysisPage } from '../pages/ai-intelligence/BehaviourAnalysisPage';
+import { RecommendationsPage } from '../pages/ai-intelligence/RecommendationsPage';
+import { PersonalizationPage } from '../pages/ai-intelligence/PersonalizationPage';
+import { BusinessInsightsPage } from '../pages/ai-intelligence/BusinessInsightsPage';
 
 export const router = createBrowserRouter([
   // Public Auth Routes
@@ -37,6 +43,12 @@ export const router = createBrowserRouter([
     children: [
       { path: '/dashboard', element: <DashboardPage /> },
       { path: '/analytics', element: <AnalyticsPage /> },
+      { path: '/ai', element: <AIOverviewPage /> },
+      { path: '/ai/business-understanding', element: <BusinessUnderstandingPage /> },
+      { path: '/ai/behaviour', element: <BehaviourAnalysisPage /> },
+      { path: '/ai/recommendations', element: <RecommendationsPage /> },
+      { path: '/ai/personalization', element: <PersonalizationPage /> },
+      { path: '/ai/insights', element: <BusinessInsightsPage /> },
       { path: '/websites', element: <WebsitesListPage /> },
       { path: '/websites/new', element: <OnboardingPage /> },
       { path: '/onboarding', element: <OnboardingPage /> },

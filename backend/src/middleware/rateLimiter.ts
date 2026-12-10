@@ -26,3 +26,16 @@ export const apiRateLimiter = rateLimit({
   },
 });
 
+export const trackingRateLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000, // 1 minute
+  max: 600, // Allow high-throughput telemetry bursts while preventing DDoS/spam
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      message: 'Tracking ingestion rate limit exceeded.',
+    },
+  },
+});
+

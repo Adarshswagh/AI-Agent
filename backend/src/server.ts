@@ -4,6 +4,8 @@ import { env } from './config/env';
 import { logger } from './utils/logger';
 import { prisma } from './config/database';
 import { redisClient } from './config/redis';
+import { scanWorker } from './queues/scan.queue';
+import { trackingWorker } from './queues/tracking.queue';
 
 const server = http.createServer(app);
 
@@ -20,6 +22,14 @@ async function handleShutdown(signal: string) {
 
   server.close(async () => {
     logger.info('HTTP server closed');
+
+    try {
+      if (scanWorker) await scanWorker.close();
+      if (trackingWorker) await trackingWorker.close();
+      logger.info('BullMQ workers closed');
+    } catch (err) {
+      logger.error({ err }, 'Error closing BullMQ workers');
+    }
 
     try {
       await prisma.$disconnect();

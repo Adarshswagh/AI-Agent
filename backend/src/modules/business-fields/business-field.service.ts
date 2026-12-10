@@ -64,10 +64,15 @@ export class BusinessFieldService {
       throw new Error('Website not found.');
     }
 
-    const normalizedKey = data.fieldKey
+    const rawKey = data.fieldKey || data.fieldLabel;
+    const normalizedKey = rawKey
       .toLowerCase()
       .replace(/[^a-z0-9_]/g, '_')
       .replace(/^_+|_+$/g, '');
+
+    if (!normalizedKey) {
+      throw new Error('Field key could not be derived from field label.');
+    }
 
     const existing = await prisma.dynamicFieldDefinition.findFirst({
       where: {
@@ -110,6 +115,7 @@ export class BusinessFieldService {
       where: { id: fieldId },
       data: {
         fieldLabel: data.fieldLabel,
+        fieldType: data.fieldType,
         description: data.description,
         isRequired: data.isRequired,
         options: data.options || undefined,

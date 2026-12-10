@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { prisma } from '../../config/database';
+import { env } from '../../config/env';
 import {
   hashPassword,
   verifyPassword,
@@ -100,7 +101,7 @@ export class AuthService {
         },
         accessToken,
         refreshToken,
-        verifyToken, // Useful for local dev / testing without mail server setup
+        ...(env.NODE_ENV !== 'production' ? { verifyToken } : {}),
       };
     });
   }
@@ -260,7 +261,7 @@ export class AuthService {
 
     return {
       message: 'If an account exists, a password reset link has been generated.',
-      resetToken, // Returned for dev testing
+      ...(env.NODE_ENV !== 'production' ? { resetToken } : {}),
     };
   }
 

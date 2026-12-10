@@ -25,6 +25,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
         email: true,
         fullName: true,
         isEmailVerified: true,
+        isSuperAdmin: true,
       },
     });
 
@@ -36,15 +37,12 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    // Check platform superadmin status from database
-    const adminCheck = await prisma.$queryRawUnsafe<Array<{ isSuperAdmin: boolean }>>(
-      `SELECT "isSuperAdmin" FROM "User" WHERE id = $1`,
-      user.id
-    );
-
     req.user = {
-      ...user,
-      isSuperAdmin: Boolean(adminCheck[0]?.isSuperAdmin),
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      isEmailVerified: user.isEmailVerified,
+      isSuperAdmin: Boolean(user.isSuperAdmin),
     };
 
     next();

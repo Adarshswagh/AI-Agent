@@ -1,5 +1,8 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database';
+import { env } from '../../config/env';
 import { IngestionEventDto, SessionStartDto, SessionEndDto } from './tracking.types';
+import { enqueueTrackingEvents } from '../../queues/tracking.queue';
 
 export class TrackingService {
   /**
@@ -21,24 +24,137 @@ export class TrackingService {
   }
 
   /**
-   * Process a single tracking event.
+   * Verify client Origin matches the registered website domain (or app dashboard for test pings).
+   * Mobile APKs and beacon transports without an Origin header are permitted by design.
+   */
+  verifyOrigin(websiteDomain: string, clientOrigin?: string): void {
+    if (!clientOrigin) return;
+
+    let originHost = '';
+    try {
+      originHost = new URL(clientOrigin).hostname.toLowerCase().replace(/^www\./, '');
+    } catch {
+      throw Object.assign(new Error('Invalid tracking request origin header.'), { statusCode: 403 });
+    }
+
+    // Allow dashboard origin for verification ping button
+    try {
+      const dashboardHost = new URL(env.FRONTEND_URL).hostname.toLowerCase().replace(/^www\./, '');
+      if (originHost === dashboardHost) return;
+    } catch {
+      // Ignore invalid FRONTEND_URL
+    }
+
+    // Allow localhost in non-production testing
+    if (env.NODE_ENV !== 'production' && (originHost === 'localhost' || originHost === '127.0.0.1')) {
+      return;
+    }
+
+    const normalizedDomain = websiteDomain.toLowerCase().replace(/^www\./, '').trim();
+    if (!normalizedDomain) return;
+
+    const isExactOrSubdomain =
+      originHost === normalizedDomain || originHost.endsWith(`.${normalizedDomain}`);
+
+    if (!isExactOrSubdomain) {
+      throw Object.assign(
+        new Error(`Unauthorized tracking origin "${originHost}" for domain "${normalizedDomain}".`),
+        { statusCode: 403 }
+      );
+    }
+  }
+
+  /**
+   * Validate event timestamp (reject absurd future timestamps > 24h ahead).
+   */
+  private parseValidTimestamp(ts: string): Date {
+    const parsed = new Date(ts);
+    if (isNaN(parsed.getTime())) {
+      return new Date();
+    }
+    const maxFutureMs = Date.now() + 24 * 60 * 60 * 1000;
+    if (parsed.getTime() > maxFutureMs) {
+      throw Object.assign(new Error('Invalid event timestamp: too far in the future.'), { statusCode: 400 });
+    }
+    return parsed;
+  }
+
+  /**
+   * Entry point from HTTP POST /collect: validate website + origin + enqueue to BullMQ/worker.
    */
   async processEvent(dto: IngestionEventDto, clientOrigin?: string) {
     const website = await this.resolveWebsite(dto.siteId);
     if (!website) {
+      throw Object.assign(
+        new Error(`Unauthorized tracking request: invalid or unregistered siteId "${dto.siteId}".`),
+        { statusCode: 403 }
+      );
+    }
+
+    this.verifyOrigin(website.domain, clientOrigin);
+    this.parseValidTimestamp(dto.timestamp);
+
+    const queueInfo = await enqueueTrackingEvents([dto], clientOrigin);
+    return {
+      status: queueInfo.queued ? 'queued' : 'success',
+      eventId: dto.eventId,
+      websiteId: website.id,
+    };
+  }
+
+  /**
+   * Entry point from HTTP POST /batch: validate all siteIds/origins and enqueue batch.
+   */
+  async processBatch(events: IngestionEventDto[], clientOrigin?: string) {
+    const validatedEvents: IngestionEventDto[] = [];
+    const errors: Array<{ eventId: string; status: string; error: string }> = [];
+    const siteCache = new Map<string, Awaited<ReturnType<TrackingService['resolveWebsite']>>>();
+
+    for (const evt of events) {
+      try {
+        let website = siteCache.get(evt.siteId);
+        if (website === undefined) {
+          website = await this.resolveWebsite(evt.siteId);
+          siteCache.set(evt.siteId, website);
+        }
+        if (!website) {
+          throw new Error(`Invalid siteId "${evt.siteId}"`);
+        }
+        this.verifyOrigin(website.domain, clientOrigin);
+        this.parseValidTimestamp(evt.timestamp);
+        validatedEvents.push(evt);
+      } catch (err) {
+        errors.push({
+          eventId: evt.eventId,
+          status: 'error',
+          error: (err as Error).message,
+        });
+      }
+    }
+
+    if (validatedEvents.length > 0) {
+      await enqueueTrackingEvents(validatedEvents, clientOrigin);
+    }
+
+    return {
+      total: events.length,
+      processed: validatedEvents.length,
+      rejected: errors.length,
+      errors,
+    };
+  }
+
+  /**
+   * Worker persistence method: idempotently persist visitor, session, pageview, and event in DB.
+   */
+  async persistEvent(dto: IngestionEventDto, clientOrigin?: string) {
+    const website = await this.resolveWebsite(dto.siteId);
+    if (!website) {
       throw new Error(`Unauthorized tracking request: invalid or unregistered siteId "${dto.siteId}".`);
     }
+    this.verifyOrigin(website.domain, clientOrigin);
 
-    // Check for duplicate event (idempotency)
-    const existingEvent = await prisma.trackingEvent.findUnique({
-      where: { eventId: dto.eventId },
-    });
-    if (existingEvent) {
-      return { status: 'duplicate_ignored', eventId: dto.eventId };
-    }
-
-    const eventDate = new Date(dto.timestamp);
-    const validDate = isNaN(eventDate.getTime()) ? new Date() : eventDate;
+    const validDate = this.parseValidTimestamp(dto.timestamp);
 
     const identifiedId =
       dto.eventName === 'identify' && dto.eventProperties
@@ -52,131 +168,176 @@ export class TrackingService {
           })()
         : undefined;
 
-    // 1. Upsert Visitor
-    const visitor = await prisma.visitor.upsert({
-      where: {
-        websiteId_anonymousId: {
-          websiteId: website.id,
-          anonymousId: dto.visitorId,
-        },
-      },
-      create: {
-        websiteId: website.id,
-        anonymousId: dto.visitorId,
-        firstSeenAt: validDate,
-        lastSeenAt: validDate,
-        firstReferrer: dto.referrer || null,
-        firstUtmSource: dto.source || null,
-        deviceType: dto.deviceType || 'desktop',
-        browser: dto.browser || 'Unknown',
-        operatingSystem: dto.os || 'Unknown',
-        externalUserId: identifiedId || null,
-      },
-      update: {
-        lastSeenAt: validDate,
-        deviceType: dto.deviceType || undefined,
-        browser: dto.browser || undefined,
-        operatingSystem: dto.os || undefined,
-        ...(identifiedId ? { externalUserId: identifiedId } : {}),
-      },
-    });
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const existingEvent = await tx.trackingEvent.findUnique({
+          where: { eventId: dto.eventId },
+          select: { eventId: true },
+        });
+        if (existingEvent) {
+          return { status: 'duplicate_ignored', eventId: dto.eventId };
+        }
 
-    // 2. Upsert Session
-    const session = await prisma.session.upsert({
-      where: {
-        websiteId_sessionId: {
-          websiteId: website.id,
-          sessionId: dto.sessionId,
-        },
-      },
-      create: {
-        websiteId: website.id,
-        sessionId: dto.sessionId,
-        visitorId: visitor.id,
-        startedAt: validDate,
-        lastActivityAt: validDate,
-        landingPage: dto.pageUrl,
-        referrer: dto.referrer || null,
-        source: dto.source || 'direct',
-        medium: dto.medium || null,
-        campaign: dto.campaign || null,
-        deviceType: dto.deviceType || 'desktop',
-        browser: dto.browser || 'Unknown',
-        operatingSystem: dto.os || 'Unknown',
-        pageViewCount: dto.eventName === 'page_view' ? 1 : 0,
-        eventCount: 1,
-        isBounce: true,
-        durationSeconds: 0,
-      },
-      update: {
-        lastActivityAt: validDate,
-        eventCount: { increment: 1 },
-        pageViewCount: dto.eventName === 'page_view' ? { increment: 1 } : undefined,
-        isBounce: false, // More than 1 event in session
-      },
-    });
+        const visitor = await tx.visitor.upsert({
+          where: {
+            websiteId_anonymousId: {
+              websiteId: website.id,
+              anonymousId: dto.visitorId,
+            },
+          },
+          create: {
+            websiteId: website.id,
+            anonymousId: dto.visitorId,
+            firstSeenAt: validDate,
+            lastSeenAt: validDate,
+            firstReferrer: dto.referrer || null,
+            firstUtmSource: dto.source || null,
+            deviceType: dto.deviceType || 'desktop',
+            browser: dto.browser || 'Unknown',
+            operatingSystem: dto.os || 'Unknown',
+            externalUserId: identifiedId || null,
+          },
+          update: {
+            lastSeenAt: validDate,
+            deviceType: dto.deviceType || undefined,
+            browser: dto.browser || undefined,
+            operatingSystem: dto.os || undefined,
+            ...(identifiedId ? { externalUserId: identifiedId } : {}),
+          },
+        });
 
-    // Update session duration
-    const sessionDurationSec = Math.max(
-      0,
-      Math.floor((validDate.getTime() - session.startedAt.getTime()) / 1000)
-    );
-    await prisma.session.update({
-      where: { id: session.id },
-      data: { durationSeconds: sessionDurationSec },
-    });
+        const session = await tx.session.upsert({
+          where: {
+            websiteId_sessionId: {
+              websiteId: website.id,
+              sessionId: dto.sessionId,
+            },
+          },
+          create: {
+            websiteId: website.id,
+            sessionId: dto.sessionId,
+            visitorId: visitor.id,
+            startedAt: validDate,
+            lastActivityAt: validDate,
+            landingPage: dto.pageUrl,
+            exitPage: dto.pageUrl,
+            referrer: dto.referrer || null,
+            source: dto.source || 'direct',
+            medium: dto.medium || null,
+            campaign: dto.campaign || null,
+            deviceType: dto.deviceType || 'desktop',
+            browser: dto.browser || 'Unknown',
+            operatingSystem: dto.os || 'Unknown',
+            pageViewCount: dto.eventName === 'page_view' ? 1 : 0,
+            eventCount: 1,
+            isBounce: true,
+            durationSeconds: 0,
+          },
+          update: {
+            lastActivityAt: validDate,
+            exitPage: dto.pageUrl,
+            eventCount: { increment: 1 },
+            pageViewCount: dto.eventName === 'page_view' ? { increment: 1 } : undefined,
+          },
+        });
 
-    // 3. Create PageView record if event is page_view
-    if (dto.eventName === 'page_view') {
-      await prisma.pageView.create({
-        data: {
+        const sessionDurationSec = Math.max(
+          0,
+          Math.floor((validDate.getTime() - session.startedAt.getTime()) / 1000)
+        );
+        // Accurate bounce definition: single-page-view session is a bounce unless > 1 page_view
+        await tx.session.update({
+          where: { id: session.id },
+          data: {
+            durationSeconds: sessionDurationSec,
+            isBounce: session.pageViewCount <= 1,
+          },
+        });
+
+        // Calculate actual page engagement duration from page_exit events or prior page_view timestamp
+        if (dto.eventName === 'page_exit') {
+          const explicitDur = Number((dto.eventProperties as Record<string, unknown> | undefined)?.duration_seconds);
+          const targetUrl = String((dto.eventProperties as Record<string, unknown> | undefined)?.url || dto.pageUrl);
+          const lastPv = await tx.pageView.findFirst({
+            where: { sessionId: session.id, pageUrl: targetUrl },
+            orderBy: { timestamp: 'desc' },
+          });
+          if (lastPv && lastPv.durationSeconds === 0) {
+            const computed = !isNaN(explicitDur) && explicitDur > 0
+              ? Math.min(3600, Math.round(explicitDur))
+              : Math.max(1, Math.min(3600, Math.round((validDate.getTime() - lastPv.timestamp.getTime()) / 1000)));
+            await tx.pageView.update({
+              where: { id: lastPv.id },
+              data: { durationSeconds: computed },
+            });
+          }
+        } else if (dto.eventName === 'page_view') {
+          const prevPv = await tx.pageView.findFirst({
+            where: { sessionId: session.id, durationSeconds: 0 },
+            orderBy: { timestamp: 'desc' },
+          });
+          if (prevPv) {
+            const computed = Math.max(1, Math.min(1800, Math.round((validDate.getTime() - prevPv.timestamp.getTime()) / 1000)));
+            await tx.pageView.update({
+              where: { id: prevPv.id },
+              data: { durationSeconds: computed },
+            });
+          }
+
+          await tx.pageView.create({
+            data: {
+              websiteId: website.id,
+              visitorId: visitor.id,
+              sessionId: session.id,
+              pageUrl: dto.pageUrl,
+              pageTitle: dto.pageTitle || null,
+              referrer: dto.referrer || null,
+              timestamp: validDate,
+            },
+          });
+        }
+
+        const trackingEvent = await tx.trackingEvent.create({
+          data: {
+            eventId: dto.eventId,
+            websiteId: website.id,
+            visitorId: visitor.id,
+            sessionId: session.id,
+            eventName: dto.eventName,
+            eventCategory: dto.eventCategory || 'GENERAL',
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            eventProperties: (dto.eventProperties as any) || {},
+            pageUrl: dto.pageUrl,
+            pageTitle: dto.pageTitle || null,
+            referrer: dto.referrer || null,
+            timestamp: validDate,
+          },
+        });
+
+        return {
+          status: 'success',
+          eventId: trackingEvent.eventId,
           websiteId: website.id,
           visitorId: visitor.id,
           sessionId: session.id,
-          pageUrl: dto.pageUrl,
-          pageTitle: dto.pageTitle || null,
-          referrer: dto.referrer || null,
-          timestamp: validDate,
-        },
+        };
       });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        return { status: 'duplicate_ignored', eventId: dto.eventId };
+      }
+      throw err;
     }
-
-    // 4. Save TrackingEvent
-    const trackingEvent = await prisma.trackingEvent.create({
-      data: {
-        eventId: dto.eventId,
-        websiteId: website.id,
-        visitorId: visitor.id,
-        sessionId: session.id,
-        eventName: dto.eventName,
-        eventCategory: dto.eventCategory || 'GENERAL',
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        eventProperties: (dto.eventProperties as any) || {},
-        pageUrl: dto.pageUrl,
-        pageTitle: dto.pageTitle || null,
-        referrer: dto.referrer || null,
-        timestamp: validDate,
-      },
-    });
-
-    return {
-      status: 'success',
-      eventId: trackingEvent.eventId,
-      websiteId: website.id,
-      visitorId: visitor.id,
-      sessionId: session.id,
-    };
   }
 
   /**
-   * Process a batch of events.
+   * Worker batch persistence helper.
    */
-  async processBatch(events: IngestionEventDto[], clientOrigin?: string) {
+  async persistBatch(events: IngestionEventDto[], clientOrigin?: string) {
     const results = [];
     for (const evt of events) {
       try {
-        const res = await this.processEvent(evt, clientOrigin);
-        results.push(res);
+        results.push(await this.persistEvent(evt, clientOrigin));
       } catch (err) {
         results.push({
           status: 'error',
@@ -195,9 +356,10 @@ export class TrackingService {
   /**
    * Explicit Session Start
    */
-  async startSession(dto: SessionStartDto) {
+  async startSession(dto: SessionStartDto, clientOrigin?: string) {
     const website = await this.resolveWebsite(dto.siteId);
-    if (!website) throw new Error('Invalid siteId');
+    if (!website) throw Object.assign(new Error('Invalid siteId'), { statusCode: 403 });
+    this.verifyOrigin(website.domain, clientOrigin);
 
     const visitor = await prisma.visitor.upsert({
       where: {
@@ -218,7 +380,7 @@ export class TrackingService {
       },
     });
 
-    const now = dto.timestamp ? new Date(dto.timestamp) : new Date();
+    const now = dto.timestamp ? this.parseValidTimestamp(dto.timestamp) : new Date();
 
     return prisma.session.upsert({
       where: {
@@ -251,11 +413,12 @@ export class TrackingService {
   /**
    * Explicit Session End
    */
-  async endSession(dto: SessionEndDto) {
+  async endSession(dto: SessionEndDto, clientOrigin?: string) {
     const website = await this.resolveWebsite(dto.siteId);
-    if (!website) throw new Error('Invalid siteId');
+    if (!website) throw Object.assign(new Error('Invalid siteId'), { statusCode: 403 });
+    this.verifyOrigin(website.domain, clientOrigin);
 
-    const now = dto.timestamp ? new Date(dto.timestamp) : new Date();
+    const now = dto.timestamp ? this.parseValidTimestamp(dto.timestamp) : new Date();
 
     return prisma.session.updateMany({
       where: {
@@ -272,10 +435,22 @@ export class TrackingService {
   }
 
   /**
-   * Check tracking status for a website.
+   * Check tracking status for a website (tenant-scoped when called from dashboard).
    */
-  async getWebsiteTrackingStatus(siteId: string) {
-    const website = await this.resolveWebsite(siteId);
+  async getWebsiteTrackingStatus(siteId: string, organizationId?: string) {
+    const website = await prisma.website.findFirst({
+      where: {
+        OR: [{ trackingSiteId: siteId }, { id: siteId }],
+        ...(organizationId ? { organizationId } : {}),
+      },
+      select: {
+        id: true,
+        organizationId: true,
+        domain: true,
+        name: true,
+        trackingSiteId: true,
+      },
+    });
     if (!website) return { installed: false, status: 'NOT_FOUND' };
 
     const lastEvent = await prisma.trackingEvent.findFirst({
@@ -303,7 +478,7 @@ export class TrackingService {
     }
 
     const diffHours = (Date.now() - new Date(lastEvent.timestamp).getTime()) / (1000 * 60 * 60);
-    const isActive = diffHours < 48; // Active if event received in last 48 hours
+    const isActive = diffHours < 48;
 
     return {
       installed: true,
@@ -315,4 +490,3 @@ export class TrackingService {
 }
 
 export const trackingService = new TrackingService();
-

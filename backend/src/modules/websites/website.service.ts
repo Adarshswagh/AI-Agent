@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { prisma } from '../../config/database';
 import { ScanStatus, Prisma } from '@prisma/client';
 
@@ -59,6 +60,12 @@ export class WebsiteService {
       where.isConfigured = options.isConfigured;
     }
 
+    const allowedSortFields = ['createdAt', 'updatedAt', 'name', 'domain', 'scanStatus'] as const;
+    const sortBy = allowedSortFields.includes(options.sortBy as (typeof allowedSortFields)[number])
+      ? (options.sortBy as string)
+      : 'createdAt';
+    const sortOrder = options.sortOrder === 'asc' ? 'asc' : 'desc';
+
     const [total, websites] = await Promise.all([
       prisma.website.count({ where }),
       prisma.website.findMany({
@@ -66,7 +73,7 @@ export class WebsiteService {
         skip,
         take: limit,
         orderBy: {
-          [options.sortBy || 'createdAt']: options.sortOrder || 'desc',
+          [sortBy]: sortOrder,
         },
         include: {
           businessProfile: {
@@ -141,6 +148,8 @@ export class WebsiteService {
       throw new Error(`A website for domain '${domain}' is already registered in this organization.`);
     }
 
+    const trackingSiteId = `wp_${crypto.randomBytes(8).toString('hex')}`;
+
     return prisma.website.create({
       data: {
         organizationId,
@@ -150,6 +159,7 @@ export class WebsiteService {
         businessName: data.businessName || data.name,
         country: data.country,
         description: data.description,
+        trackingSiteId,
         scanStatus: ScanStatus.PENDING,
       },
     });

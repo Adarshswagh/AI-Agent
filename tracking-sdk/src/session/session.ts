@@ -39,6 +39,7 @@ export class SessionManager {
 
       this.session = {
         sessionId,
+        isNew: true,
         startedAt: now,
         lastActivityAt: now,
         pageViewCount: 0,
@@ -53,6 +54,7 @@ export class SessionManager {
     } else {
       this.session = {
         sessionId: sessionId!,
+        isNew: false,
         startedAt: meta.startedAt || now,
         lastActivityAt: now,
         pageViewCount: meta.pageViewCount || 0,
@@ -78,6 +80,15 @@ export class SessionManager {
     this.session.lastActivityAt = now;
     this.saveSession();
     return this.session;
+  }
+
+  public consumeNewSessionFlag(): boolean {
+    const wasNew = Boolean(this.session.isNew);
+    if (wasNew) {
+      this.session.isNew = false;
+      this.saveSession();
+    }
+    return wasNew;
   }
 
   public recordPageView(): void {

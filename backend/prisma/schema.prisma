@@ -64,6 +64,8 @@ model Organization {
   members      OrganizationMember[]
   websites     Website[]
   customFields DynamicFieldDefinition[]
+  aiSettings   AISettings?
+  aiUsageLogs  AIUsageLog[]
   createdAt    DateTime               @default(now())
   updatedAt    DateTime               @updatedAt
 
@@ -103,9 +105,15 @@ model Website {
   fieldValues     BusinessFieldValue[]
   visitors        Visitor[]
   sessions        Session[]
-  trackingEvents  TrackingEvent[]
-  pageViews       PageView[]
+  trackingEvents   TrackingEvent[]
+  pageViews        PageView[]
   eventDefinitions EventDefinition[]
+  businessContext  BusinessContext?
+  behaviourReports BehaviourAnalysisReport[]
+  recommendations  BusinessRecommendation[]
+  personalizationRules PersonalizationRule[]
+  insightReports   BusinessInsightReport[]
+  aiUsageLogs      AIUsageLog[]
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
 
@@ -389,4 +397,201 @@ model EventDefinition {
 
   @@unique([websiteId, eventName])
   @@index([websiteId])
+}
+
+// ==========================================
+// PHASE 3: AI INTELLIGENCE MODELS
+// ==========================================
+
+enum AIModuleType {
+  BUSINESS_UNDERSTANDING
+  BEHAVIOUR_ANALYSIS
+  RECOMMENDATIONS
+  PERSONALIZATION
+  BUSINESS_INSIGHTS
+}
+
+enum AIPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum AIRecommendationStatus {
+  PENDING
+  IN_PROGRESS
+  APPLIED
+  DISMISSED
+}
+
+enum PersonalizationApprovalStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum InsightPeriodType {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+model AISettings {
+  id                String       @id @default(uuid())
+  organizationId    String       @unique
+  preferredProvider String       @default("auto") // auto | openai | ollama | deterministic
+  modelName         String       @default("gpt-4o-mini")
+  dailyRequestLimit Int          @default(100)
+  monthlyTokenLimit Int          @default(1000000)
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@index([organizationId])
+}
+
+model AIUsageLog {
+  id               String       @id @default(uuid())
+  organizationId   String
+  websiteId        String?
+  module           AIModuleType
+  provider         String
+  model            String
+  promptTokens     Int          @default(0)
+  completionTokens Int          @default(0)
+  totalTokens      Int          @default(0)
+  durationMs       Int          @default(0)
+  status           String       @default("SUCCESS") // SUCCESS | FALLBACK | FAILED | RATE_LIMITED
+  errorMessage     String?      @db.Text
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  website          Website?     @relation(fields: [websiteId], references: [id], onDelete: SetNull)
+  createdAt        DateTime     @default(now())
+
+  @@index([organizationId])
+  @@index([websiteId])
+  @@index([module])
+  @@index([createdAt])
+}
+
+model BusinessContext {
+  id                     String   @id @default(uuid())
+  websiteId              String   @unique
+  organizationId         String
+  industrySummary        String   @db.Text
+  businessModel          String
+  targetAudienceJson     Json
+  productsAndServicesJson Json
+  businessGoalsJson      Json
+  kpisJson               Json
+  siteStructureSummary   String   @db.Text
+  configSignalsJson      Json?
+  confidenceScore        Float    @default(0.8)
+  providerUsed           String   @default("deterministic-fallback")
+  generatedAt            DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  website                Website  @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([websiteId])
+}
+
+model BehaviourAnalysisReport {
+  id                      String   @id @default(uuid())
+  websiteId               String
+  organizationId          String
+  dateRange               String   @default("30d")
+  summary                 String   @db.Text
+  highInterestVisitorsJson Json
+  engagementMetricsJson   Json
+  dropoffPatternsJson     Json
+  segmentBreakdownJson    Json
+  interestSignalsJson     Json
+  providerUsed            String   @default("deterministic-fallback")
+  generatedAt             DateTime @default(now())
+  website                 Website  @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([websiteId])
+  @@index([generatedAt])
+}
+
+model BusinessRecommendation {
+  id             String                 @id @default(uuid())
+  websiteId      String
+  organizationId String
+  title          String
+  description    String                 @db.Text
+  reason         String                 @db.Text
+  supportingData Json
+  expectedBenefit String                @db.Text
+  priority       AIPriority             @default(MEDIUM)
+  suggestedAction String                @db.Text
+  relatedPage    String?
+  category       String                 @default("CONVERSION") // CONVERSION | CTA | CONTENT | LEAD_GEN | INDUSTRY | BEHAVIOUR
+  status         AIRecommendationStatus @default(PENDING)
+  providerUsed   String                 @default("deterministic-fallback")
+  website        Website                @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  @@index([organizationId])
+  @@index([websiteId])
+  @@index([priority])
+  @@index([status])
+}
+
+model PersonalizationRule {
+  id               String                        @id @default(uuid())
+  websiteId        String
+  organizationId   String
+  name             String
+  description      String                        @db.Text
+  targetSegment    String                        // NEW_VISITOR | RETURNING_VISITOR | MOBILE | DESKTOP | TABLET | HIGH_INTENT | REFERRAL | LOCATION
+  conditions       Json
+  actionType       String                        // CTA_OVERRIDE | BANNER_MESSAGE | CONTENT_RECOMMENDATION | HERO_SUBTITLE
+  actionPayload    Json
+  relatedPage      String?
+  reason           String?                       @db.Text
+  supportingData   Json?
+  approvalStatus   PersonalizationApprovalStatus @default(PENDING_REVIEW)
+  isEnabled        Boolean                       @default(false)
+  isAiSuggested    Boolean                       @default(true)
+  approvedByUserId String?
+  approvedAt       DateTime?
+  providerUsed     String                        @default("deterministic-fallback")
+  website          Website                       @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  createdAt        DateTime                      @default(now())
+  updatedAt        DateTime                      @updatedAt
+
+  @@index([organizationId])
+  @@index([websiteId])
+  @@index([approvalStatus])
+  @@index([isEnabled])
+}
+
+model BusinessInsightReport {
+  id                   String            @id @default(uuid())
+  websiteId            String
+  organizationId       String
+  periodType           InsightPeriodType @default(WEEKLY)
+  periodStart          DateTime
+  periodEnd            DateTime
+  insightTitle         String
+  summary              String            @db.Text
+  supportingMetrics    Json
+  comparisonMetrics    Json?
+  opportunityOrProblem String            @db.Text
+  recommendedAction    String            @db.Text
+  actionPlanJson       Json
+  anomaliesJson        Json
+  priority             AIPriority        @default(MEDIUM)
+  confidenceLevel      Float             @default(0.8)
+  providerUsed         String            @default("deterministic-fallback")
+  website              Website           @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  createdAt            DateTime          @default(now())
+
+  @@index([organizationId])
+  @@index([websiteId])
+  @@index([periodType])
+  @@index([createdAt])
 }

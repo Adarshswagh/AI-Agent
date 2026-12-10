@@ -22,7 +22,7 @@ export class AuthController {
           user: result.user,
           organization: result.organization,
           accessToken: result.accessToken,
-          verifyToken: result.verifyToken,
+          ...('verifyToken' in result && result.verifyToken ? { verifyToken: result.verifyToken } : {}),
         },
       });
     } catch (error) {
@@ -110,7 +110,7 @@ export class AuthController {
       res.status(200).json({
         success: true,
         message: result.message,
-        data: result.resetToken ? { resetToken: result.resetToken } : undefined,
+        ...('resetToken' in result && result.resetToken ? { data: { resetToken: result.resetToken } } : {}),
       });
     } catch (error) {
       next(error);

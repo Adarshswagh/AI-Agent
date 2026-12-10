@@ -27,6 +27,7 @@ export interface VisitorInfo {
 
 export interface SessionInfo {
   sessionId: string;
+  isNew?: boolean;
   startedAt: number;
   lastActivityAt: number;
   pageViewCount: number;

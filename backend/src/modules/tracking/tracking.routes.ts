@@ -1,5 +1,8 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { trackingController } from './tracking.controller';
+import { trackingRateLimiter } from '../../middleware/rateLimiter';
+import { authenticate } from '../../middleware/auth.middleware';
+import { requireTenant } from '../../middleware/tenant.middleware';
 
 export const trackingRouter = Router();
 
@@ -21,9 +24,10 @@ trackingRouter.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-trackingRouter.post('/collect', (req, res, next) => trackingController.collect(req, res, next));
-trackingRouter.post('/batch', (req, res, next) => trackingController.batch(req, res, next));
-trackingRouter.post('/session/start', (req, res, next) => trackingController.startSession(req, res, next));
-trackingRouter.post('/session/end', (req, res, next) => trackingController.endSession(req, res, next));
-trackingRouter.get('/status', (req, res, next) => trackingController.getStatus(req, res, next));
+trackingRouter.post('/collect', trackingRateLimiter, (req, res, next) => trackingController.collect(req, res, next));
+trackingRouter.post('/batch', trackingRateLimiter, (req, res, next) => trackingController.batch(req, res, next));
+trackingRouter.post('/session/start', trackingRateLimiter, (req, res, next) => trackingController.startSession(req, res, next));
+trackingRouter.post('/session/end', trackingRateLimiter, (req, res, next) => trackingController.endSession(req, res, next));
+trackingRouter.get('/personalization', trackingRateLimiter, (req, res, next) => trackingController.getPublicPersonalizations(req, res, next));
+trackingRouter.get('/status', authenticate, requireTenant, (req, res, next) => trackingController.getStatus(req, res, next));
 

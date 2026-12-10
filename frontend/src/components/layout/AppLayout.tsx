@@ -14,6 +14,7 @@ import {
   Check,
   ShieldCheck,
   BarChart3,
+  Sparkles,
   Sun,
   Moon,
 } from 'lucide-react';
@@ -57,6 +58,7 @@ export const AppLayout: React.FC = () => {
   const navItems = [
     { label: 'Overview', path: '/dashboard', icon: LayoutDashboard },
     { label: 'Analytics', path: '/analytics', icon: BarChart3 },
+    { label: 'AI Intelligence', path: '/ai', icon: Sparkles },
     { label: 'Websites', path: '/websites', icon: Globe },
     { label: 'Add Website', path: '/websites/new', icon: PlusCircle },
     { label: 'Settings', path: '/settings', icon: Settings },

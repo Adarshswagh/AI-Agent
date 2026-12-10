@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import path from 'path';
 import { healthRouter } from './health.routes';
+import { docsRouter } from './docs.routes';
 import { authRouter } from '../modules/auth/auth.routes';
 import { organizationRouter } from '../modules/organizations/organization.routes';
 import { websiteRouter } from '../modules/websites/website.routes';
@@ -11,6 +12,7 @@ import { businessConfigurationRouter } from '../modules/business-configurations/
 import { adminRouter } from '../modules/admin/admin.routes';
 import { trackingRouter } from '../modules/tracking/tracking.routes';
 import { analyticsRouter } from '../modules/analytics/analytics.routes';
+import { aiIntelligenceRouter } from '../modules/ai-intelligence/ai-intelligence.routes';
 
 export const rootRouter = Router();
 
@@ -22,9 +24,10 @@ rootRouter.get('/sdk.js', (req: Request, res: Response) => {
   res.sendFile(sdkPath);
 });
 
-// Health checks
+// Health & OpenAPI docs
 rootRouter.use('/health', healthRouter);
 rootRouter.use('/api/health', healthRouter);
+rootRouter.use('/api', docsRouter);
 
 // Module API routes
 rootRouter.use('/api/auth', authRouter);
@@ -39,3 +42,6 @@ rootRouter.use('/api/admin', adminRouter);
 // Phase 2 Tracking & Analytics API routes
 rootRouter.use('/api/v1/tracking', trackingRouter);
 rootRouter.use('/api/analytics', analyticsRouter);
+
+// Phase 3 AI Intelligence API routes
+rootRouter.use('/api/ai-intelligence', aiIntelligenceRouter);

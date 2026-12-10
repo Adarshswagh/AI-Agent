@@ -392,7 +392,15 @@ export const OnboardingPage: React.FC = () => {
                 <Button
                   variant="danger"
                   size="sm"
-                  onClick={() => apiClient.post(`/api/scanner/${websiteId}/retry`)}
+                  onClick={async () => {
+                    try {
+                      await apiClient.post(`/api/scanner/${websiteId}/retry`);
+                      setScanStatus('QUEUED');
+                      toast.success('Scan re-queued');
+                    } catch (err: any) {
+                      toast.error(err?.response?.data?.message || 'Failed to retry scan');
+                    }
+                  }}
                   leftIcon={<RotateCw className="h-3.5 w-3.5" />}
                 >
                   Retry scan

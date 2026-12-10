@@ -11,6 +11,8 @@ export class EventCollector {
   private transport: TransportManager;
   private trackedScrollMilestones: Set<number> = new Set();
   private lastTrackedPath: string = '';
+  private lastPageEnteredAt: number = Date.now();
+  private lastPageUrl: string = '';
 
   constructor(
     config: WebPilotConfig,
@@ -29,6 +31,18 @@ export class EventCollector {
   private initAutoTracking(): void {
     if (typeof window === 'undefined') return;
 
+    this.lastPageEnteredAt = Date.now();
+    this.lastPageUrl = window.location.href;
+
+    // 0. Session start event if a fresh session began
+    if (this.sessionMgr.consumeNewSessionFlag()) {
+      const session = this.sessionMgr.getSession();
+      this.track('session_start', {
+        landing_page: session.landingPage,
+        source: session.source,
+      });
+    }
+
     // 1. Initial Page View
     if (this.config.autoPageView !== false) {
       this.trackPageView();
@@ -44,6 +58,9 @@ export class EventCollector {
     if (this.config.autoScrollDepth !== false) {
       this.setupScrollDepthTracking();
     }
+
+    // 4. Page Exit lifecycle tracking
+    this.setupPageExitTracking();
   }
 
   public trackPageView(title?: string, url?: string): void {
@@ -53,7 +70,19 @@ export class EventCollector {
 
     // Avoid duplicate instantaneous calls for same path
     if (this.lastTrackedPath === currentPath) return;
+
+    // Record time spent on previous SPA route before transitioning
+    if (this.lastTrackedPath && this.lastPageUrl) {
+      const durationSeconds = Math.max(1, Math.round((Date.now() - this.lastPageEnteredAt) / 1000));
+      this.track('page_exit', {
+        url: this.lastPageUrl,
+        duration_seconds: durationSeconds,
+      });
+    }
+
     this.lastTrackedPath = currentPath;
+    this.lastPageUrl = currentUrl;
+    this.lastPageEnteredAt = Date.now();
     this.trackedScrollMilestones.clear();
 
     this.sessionMgr.recordPageView();
@@ -70,6 +99,12 @@ export class EventCollector {
     if (!visitor.consentGranted) return;
 
     const session = this.sessionMgr.getSession();
+    if (eventName !== 'session_start' && this.sessionMgr.consumeNewSessionFlag()) {
+      this.track('session_start', {
+        landing_page: session.landingPage,
+        source: session.source,
+      });
+    }
     this.sessionMgr.recordEvent();
 
     // Sanitize properties to prevent sensitive leakage
@@ -181,6 +216,30 @@ export class EventCollector {
         ticking = true;
       }
     });
+  }
+
+  private setupPageExitTracking(): void {
+    let exitedCurrentView = false;
+    const emitPageExit = () => {
+      if (exitedCurrentView) return;
+      exitedCurrentView = true;
+      const durationSeconds = Math.max(1, Math.round((Date.now() - this.lastPageEnteredAt) / 1000));
+      this.track('page_exit', {
+        url: this.lastPageUrl || window.location.href,
+        duration_seconds: durationSeconds,
+      });
+    };
+
+    window.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        emitPageExit();
+      } else if (document.visibilityState === 'visible') {
+        exitedCurrentView = false;
+        this.lastPageEnteredAt = Date.now();
+      }
+    });
+
+    window.addEventListener('pagehide', emitPageExit);
   }
 }
 

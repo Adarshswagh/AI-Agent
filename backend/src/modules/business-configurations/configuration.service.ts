@@ -59,6 +59,37 @@ export class BusinessConfigurationService {
 
     const isComplete = !data.isDraft;
 
+    if (isComplete) {
+      const targetIndustryId = data.industryId || website.businessProfile?.industryId || undefined;
+      const requiredDefs = await prisma.dynamicFieldDefinition.findMany({
+        where: {
+          isActive: true,
+          isRequired: true,
+          OR: [
+            { organizationId, ...(targetIndustryId ? { industryId: targetIndustryId } : {}) },
+            ...(targetIndustryId ? [{ organizationId: null, industryId: targetIndustryId }] : []),
+          ],
+        },
+        select: { id: true, fieldKey: true, fieldLabel: true },
+      });
+
+      const providedValues = data.dynamicFieldValues || {};
+      const missingFields = requiredDefs.filter((def) => {
+        const val = providedValues[def.fieldKey];
+        if (val === undefined || val === null || val === '') return true;
+        if (Array.isArray(val) && val.length === 0) return true;
+        return false;
+      });
+
+      if (missingFields.length > 0) {
+        const labels = missingFields.map((f) => f.fieldLabel).join(', ');
+        throw Object.assign(
+          new Error(`Required business fields missing: ${labels}`),
+          { statusCode: 400 }
+        );
+      }
+    }
+
     return prisma.$transaction(async (tx) => {
       // 1. Update basic website information
       await tx.website.update({

@@ -32,10 +32,23 @@ class WebPilotSDK {
       batchIntervalMs: 2500,
       maxBatchSize: 10,
       debug: false,
+      respectDoNotTrack: true,
       ...config,
     };
 
+    const dntEnabled =
+      typeof navigator !== 'undefined' &&
+      (navigator.doNotTrack === '1' ||
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (window as any).doNotTrack === '1');
+
     this.visitorMgr = new VisitorManager();
+    if (this.config.respectDoNotTrack && dntEnabled) {
+      this.visitorMgr.setConsent(false);
+      if (this.config.debug) {
+        console.info('[WebPilot SDK] Browser Do-Not-Track (DNT) is active; telemetry paused unless consent is explicitly granted.');
+      }
+    }
     this.sessionMgr = new SessionManager(this.config.sessionTimeoutMinutes);
     this.transport = new TransportManager(
       this.config.endpoint!,
@@ -103,6 +116,48 @@ class WebPilotSDK {
     return this.sessionMgr.getSession().sessionId;
   }
 
+  /**
+   * Fetch owner-approved, active personalization rules matching the current non-PII visitor segment.
+   * Respects visitor consent status strictly.
+   */
+  public async getPersonalizations(): Promise<Array<{
+    id: string;
+    name: string;
+    targetSegment: string;
+    actionType: string;
+    actionPayload: Record<string, unknown>;
+    relatedPage?: string | null;
+  }>> {
+    if (!this.assertInitialized() || !this.config) return [];
+    const visitor = this.visitorMgr.getVisitor();
+    if (!visitor.consentGranted) return [];
+
+    const endpoint = (this.config.endpoint || '').replace(/\/+$/, '');
+    const url = `${endpoint}/api/v1/tracking/personalization?siteId=${encodeURIComponent(this.config.siteId)}&consent=true`;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return [];
+      const json = await res.json();
+      const rules = Array.isArray(json?.data) ? json.data : [];
+      const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
+      const session = this.sessionMgr.getSession();
+
+      return rules.filter((r: { targetSegment: string; relatedPage?: string | null }) => {
+        if (r.relatedPage && r.relatedPage !== '*' && r.relatedPage !== currentPath) return false;
+        const seg = (r.targetSegment || '').toUpperCase();
+        if (seg === 'NEW_VISITOR') return visitor.isNew;
+        if (seg === 'RETURNING_VISITOR') return !visitor.isNew;
+        if (seg === 'MOBILE') return visitor.deviceType === 'mobile';
+        if (seg === 'DESKTOP') return visitor.deviceType === 'desktop';
+        if (seg === 'TABLET') return visitor.deviceType === 'tablet';
+        if (seg === 'REFERRAL') return session.source !== 'direct';
+        return true;
+      });
+    } catch {
+      return [];
+    }
+  }
+
   private assertInitialized(): boolean {
     if (!this.initialized) {
       console.error('[WebPilot SDK] SDK called before init(). Call WebPilot.init({ siteId: ... }) first.');
@@ -133,12 +188,15 @@ if (typeof window !== 'undefined') {
     }
     const endpoint = currentScript.getAttribute('data-endpoint') || inferredEndpoint;
     const debug = currentScript.hasAttribute('data-debug');
+    const respectDntAttr = currentScript.getAttribute('data-respect-dnt');
+    const respectDoNotTrack = respectDntAttr === null ? true : respectDntAttr !== 'false';
 
     if (siteId) {
       WebPilot.init({
         siteId,
         endpoint,
         debug,
+        respectDoNotTrack,
       });
     }
   }

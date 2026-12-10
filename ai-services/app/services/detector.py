@@ -3,7 +3,7 @@ import re
 import logging
 from typing import Dict, Any, List
 from app.models.industry import WebsiteAnalysisRequest, IndustryDetectionResponse, SuggestedField
-from app.services.ollama import ollama_service
+from app.services.providers import ai_provider_manager
 
 logger = logging.getLogger("webpilot-ai-services.detector")
 
@@ -104,13 +104,8 @@ class IndustryDetectorService:
             ]
 
     async def detect_industry(self, request: WebsiteAnalysisRequest) -> IndustryDetectionResponse:
-        """Analyze website content through Ollama LLM, falling back to deterministic classifier."""
-        ollama_status = await ollama_service.check_status()
-        installed_models = await ollama_service.list_models() if ollama_status["available"] else []
-
-        if ollama_status["available"] and len(installed_models) > 0:
-            target_model = installed_models[0]
-            prompt = f"""You are a professional business classification engine. Analyze the following website information:
+        """Analyze website content via configured AI provider (OpenAI / Ollama), falling back explicitly if unavailable."""
+        prompt = f"""You are a professional business classification engine. Analyze the following website information:
 Website URL: {request.url}
 Title: {request.title or 'N/A'}
 Meta Description: {request.meta_description or 'N/A'}
@@ -118,7 +113,7 @@ Key Headings: {', '.join(request.headings[:15])}
 Navigation Items: {', '.join(request.navigation[:15])}
 Content Snippet: {(request.extracted_text or '')[:1500]}
 
-Categorize this business into one of these industries:
+Prefer categorizing this business into one of these primary industries if appropriate, OR specify a more accurate custom industry if none of these fit:
 1. E-commerce
 2. Real Estate
 3. Healthcare
@@ -134,7 +129,7 @@ Categorize this business into one of these industries:
 
 Respond ONLY with valid JSON in this exact structure without markdown backticks:
 {{
-  "industry": "Selected Industry Name",
+  "industry": "Selected or Custom Industry Name",
   "industry_slug": "kebab-case-slug",
   "sub_industry": "Specific Sub-industry",
   "business_type": "Brief business type",
@@ -143,37 +138,52 @@ Respond ONLY with valid JSON in this exact structure without markdown backticks:
   "products": ["Product or Service 1"],
   "services": ["Service 1"],
   "important_website_pages": ["Page 1"],
+  "suggested_dynamic_fields": [
+    {{"key": "snake_case_key", "label": "Human Label", "type": "text|number|currency|select|boolean|url", "required": true}}
+  ],
   "confidence_score": 0.95,
   "supporting_evidence": "Clear explanation of why this industry was selected"
 }}
 """
-            llm_result = await ollama_service.generate_response(prompt=prompt, model=target_model)
-            if llm_result.get("success") and llm_result.get("response"):
-                try:
-                    cleaned_json = re.sub(r"^```json\s*|\s*```$", "", llm_result["response"].strip(), flags=re.MULTILINE)
-                    parsed = json.loads(cleaned_json)
-                    slug = parsed.get("industry_slug", "other")
-                    fields = self._get_default_fields_for_slug(slug)
+        llm_result = await ai_provider_manager.generate_analysis(
+            prompt=prompt,
+            system_prompt="You extract structured business intelligence JSON strictly adhering to the requested schema.",
+        )
 
-                    return IndustryDetectionResponse(
-                        industry=parsed.get("industry", "Other"),
-                        industry_slug=slug,
-                        sub_industry=parsed.get("sub_industry"),
-                        business_type=parsed.get("business_type", "Standard Business"),
-                        business_description=parsed.get("business_description", ""),
-                        detected_categories=parsed.get("detected_categories", []),
-                        products=parsed.get("products", []),
-                        services=parsed.get("services", []),
-                        important_website_pages=parsed.get("important_website_pages", []),
-                        suggested_dynamic_fields=fields,
-                        confidence_score=float(parsed.get("confidence_score", 0.9)),
-                        supporting_evidence=parsed.get("supporting_evidence", "Analyzed via local LLM."),
-                        provider_used=f"ollama-{target_model}",
-                    )
-                except Exception as err:
-                    logger.warning(f"Failed to parse LLM JSON response: {err}. Using deterministic fallback.")
+        if llm_result.get("success") and llm_result.get("response"):
+            try:
+                cleaned_json = re.sub(r"^```json\s*|\s*```$", "", llm_result["response"].strip(), flags=re.MULTILINE)
+                parsed = json.loads(cleaned_json)
+                raw_slug = str(parsed.get("industry_slug") or "other").strip().lower()
+                slug = re.sub(r"[^a-z0-9-]+", "-", raw_slug).strip("-") or "other"
 
-        # Fallback if no LLM or parsing failed
+                raw_fields = parsed.get("suggested_dynamic_fields") or []
+                validated_fields: List[SuggestedField] = []
+                for f in raw_fields:
+                    if isinstance(f, dict) and f.get("key") and f.get("label"):
+                        validated_fields.append(SuggestedField(**f))
+
+                fields = validated_fields if validated_fields else self._get_default_fields_for_slug(slug)
+
+                return IndustryDetectionResponse(
+                    industry=parsed.get("industry", "Other"),
+                    industry_slug=slug,
+                    sub_industry=parsed.get("sub_industry"),
+                    business_type=parsed.get("business_type", "Standard Business"),
+                    business_description=parsed.get("business_description", ""),
+                    detected_categories=parsed.get("detected_categories", []),
+                    products=parsed.get("products", []),
+                    services=parsed.get("services", []),
+                    important_website_pages=parsed.get("important_website_pages", []),
+                    suggested_dynamic_fields=fields,
+                    confidence_score=min(1.0, max(0.0, float(parsed.get("confidence_score", 0.9)))),
+                    supporting_evidence=parsed.get("supporting_evidence", "Analyzed via AI provider."),
+                    provider_used=llm_result.get("provider", "ai-provider"),
+                )
+            except Exception as err:
+                logger.warning(f"Failed to parse AI JSON response: {err}. Falling back to deterministic classifier.")
+
+        # Explicit deterministic fallback (never disguised as LLM output)
         return self._deterministic_fallback(request)
 
 
