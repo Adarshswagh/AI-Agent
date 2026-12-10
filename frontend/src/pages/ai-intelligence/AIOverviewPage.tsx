@@ -40,29 +40,36 @@ export const AIOverviewPage: React.FC = () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const [sitesRes, usageRes] = await Promise.all([
+      const [sitesRes, usageRes] = await Promise.allSettled([
         apiClient.get('/api/websites'),
         aiIntelligenceApi.getUsageOverview(),
       ]);
-      const siteList = sitesRes.data.data || [];
-      setWebsites(siteList);
-      if (siteList.length > 0) {
-        setSelectedWebsiteId((prev) => prev || siteList[0].id);
+
+      if (sitesRes.status === 'fulfilled') {
+        const siteList = sitesRes.value.data.data || [];
+        setWebsites(siteList);
+        if (siteList.length > 0) {
+          setSelectedWebsiteId((prev) => prev || siteList[0].id);
+        }
       }
 
-      const data = usageRes.data.data;
-      setUsageData(data);
-      if (data?.settings) {
-        setPreferredProvider(data.settings.preferredProvider || 'auto');
-        setModelName(data.settings.modelName || 'gpt-4o-mini');
-        setDailyLimit(data.settings.dailyRequestLimit || 100);
-        setMonthlyTokenLimit(data.settings.monthlyTokenLimit || 1000000);
+      if (usageRes.status === 'fulfilled') {
+        const data = usageRes.value.data.data;
+        setUsageData(data);
+        if (data?.settings) {
+          setPreferredProvider(data.settings.preferredProvider || 'auto');
+          setModelName(data.settings.modelName || 'gpt-4o-mini');
+          setDailyLimit(data.settings.dailyRequestLimit || 100);
+          setMonthlyTokenLimit(data.settings.monthlyTokenLimit || 1000000);
+        }
+      } else {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const err: any = usageRes.reason;
+        const msg =
+          err?.response?.data?.error?.message ||
+          'AI Intelligence API/DB needs sync (run `npx prisma db push && pm2 restart webpilot-backend` on server).';
+        setLoadError(msg);
       }
-    } catch (err: any) {
-      const msg =
-        err?.response?.data?.error?.message ||
-        'AI Intelligence API is unreachable or database schema needs sync (run npx prisma db push & restart backend).';
-      setLoadError(msg);
     } finally {
       setLoading(false);
     }

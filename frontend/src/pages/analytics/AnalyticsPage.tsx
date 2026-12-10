@@ -339,109 +339,117 @@ export const AnalyticsPage: React.FC = () => {
   return (
     <div className="space-y-6 text-left">
       {/* Top Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div className="flex items-start sm:items-center gap-3">
-          <div className="h-9 w-9 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
-            <BarChart3 className="h-4 w-4" />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
-                Analytics
-              </h1>
-              {liveStats?.activeVisitorsNow > 0 && (
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  <span>{liveStats.activeVisitorsNow} active</span>
-                </span>
-              )}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="h-9 w-9 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
+              <BarChart3 className="h-4 w-4" />
             </div>
-            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
-              First-party visitor, session, and page telemetry{lastUpdated ? ` • Updated ${lastUpdated}` : ''}.
-            </p>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
+                  Analytics
+                </h1>
+                {liveStats?.activeVisitorsNow > 0 && (
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    <span>{liveStats.activeVisitorsNow} active</span>
+                  </span>
+                )}
+              </div>
+              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+                First-party visitor, session, and page telemetry{lastUpdated ? ` • Updated ${lastUpdated}` : ''}.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <select
+              value={selectedWebsiteId}
+              onChange={(e) => setSelectedWebsiteId(e.target.value)}
+              disabled={websites.length === 0}
+              className="h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none w-full sm:w-auto sm:min-w-[220px] sm:max-w-[280px]"
+            >
+              {websites.length === 0 ? (
+                <option value="">No websites registered</option>
+              ) : (
+                websites.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name} ({w.domain})
+                  </option>
+                ))
+              )}
+            </select>
+
+            <Button variant="outline" size="sm" onClick={() => loadAnalytics()} isLoading={loading} aria-label="Refresh analytics" className="shrink-0">
+              <RefreshCw className="h-3.5 w-3.5" />
+            </Button>
           </div>
         </div>
 
         {/* Filters Row */}
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={selectedWebsiteId}
-            onChange={(e) => setSelectedWebsiteId(e.target.value)}
-            disabled={websites.length === 0}
-            className="h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none max-w-full sm:max-w-[220px]"
-          >
-            {websites.length === 0 ? (
-              <option value="">No websites registered</option>
-            ) : (
-              websites.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({w.domain})
-                </option>
-              ))
-            )}
-          </select>
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={deviceFilter}
+              onChange={(e) => setDeviceFilter(e.target.value)}
+              aria-label="Filter by device"
+              className="h-8 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none"
+            >
+              <option value="all">All Devices</option>
+              <option value="desktop">Desktop</option>
+              <option value="mobile">Mobile</option>
+              <option value="tablet">Tablet</option>
+            </select>
 
-          <select
-            value={deviceFilter}
-            onChange={(e) => setDeviceFilter(e.target.value)}
-            aria-label="Filter by device"
-            className="h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none"
-          >
-            <option value="all">All Devices</option>
-            <option value="desktop">Desktop</option>
-            <option value="mobile">Mobile</option>
-            <option value="tablet">Tablet</option>
-          </select>
-
-          <select
-            value={visitorTypeFilter}
-            onChange={(e) => setVisitorTypeFilter(e.target.value as 'all' | 'new' | 'returning')}
-            aria-label="Filter by visitor type"
-            className="h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none"
-          >
-            <option value="all">All Visitors</option>
-            <option value="new">New Visitors</option>
-            <option value="returning">Returning</option>
-          </select>
-
-          <div className="flex items-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 p-0.5 text-xs overflow-x-auto max-w-full">
-            {(['today', 'yesterday', '7d', '30d', '90d', 'custom'] as const).map((r) => (
-              <button
-                key={r}
-                onClick={() => setRange(r)}
-                className={cn(
-                  'px-2.5 py-1 rounded-sm font-medium transition-colors cursor-pointer whitespace-nowrap',
-                  range === r
-                    ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-2xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
-                )}
-              >
-                {r === 'today' ? 'Today' : r === 'yesterday' ? 'Yesterday' : r === 'custom' ? 'Custom' : r.toUpperCase()}
-              </button>
-            ))}
+            <select
+              value={visitorTypeFilter}
+              onChange={(e) => setVisitorTypeFilter(e.target.value as 'all' | 'new' | 'returning')}
+              aria-label="Filter by visitor type"
+              className="h-8 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none"
+            >
+              <option value="all">All Visitors</option>
+              <option value="new">New Visitors</option>
+              <option value="returning">Returning</option>
+            </select>
           </div>
 
-          {range === 'custom' && (
-            <div className="flex items-center gap-1.5 text-xs">
-              <input
-                type="date"
-                value={customStart}
-                onChange={(e) => setCustomStart(e.target.value)}
-                className="h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 text-xs text-zinc-800 dark:text-zinc-200"
-              />
-              <span className="text-zinc-400">to</span>
-              <input
-                type="date"
-                value={customEnd}
-                onChange={(e) => setCustomEnd(e.target.value)}
-                className="h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 text-xs text-zinc-800 dark:text-zinc-200"
-              />
+          <div className="flex flex-wrap items-center gap-2 max-w-full">
+            <div className="flex items-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 p-0.5 text-xs overflow-x-auto max-w-full">
+              {(['today', 'yesterday', '7d', '30d', '90d', 'custom'] as const).map((r) => (
+                <button
+                  key={r}
+                  onClick={() => setRange(r)}
+                  className={cn(
+                    'px-2.5 py-1 rounded-sm font-medium transition-colors cursor-pointer whitespace-nowrap',
+                    range === r
+                      ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-2xs'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+                  )}
+                >
+                  {r === 'today' ? 'Today' : r === 'yesterday' ? 'Yesterday' : r === 'custom' ? 'Custom' : r.toUpperCase()}
+                </button>
+              ))}
             </div>
-          )}
 
-          <Button variant="outline" size="sm" onClick={() => loadAnalytics()} isLoading={loading} aria-label="Refresh analytics">
-            <RefreshCw className="h-3.5 w-3.5" />
-          </Button>
+            {range === 'custom' && (
+              <div className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="date"
+                  value={customStart}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                  className="h-8 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 text-xs text-zinc-800 dark:text-zinc-200"
+                />
+                <span className="text-zinc-400">to</span>
+                <input
+                  type="date"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  className="h-8 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 text-xs text-zinc-800 dark:text-zinc-200"
+                />
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

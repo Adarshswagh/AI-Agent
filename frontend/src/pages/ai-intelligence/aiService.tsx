@@ -89,12 +89,12 @@ export const AIHeaderNav: React.FC<{
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div className="flex items-start sm:items-center gap-3">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <div className="h-9 w-9 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
             <Sparkles className="h-4 w-4" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
               {title}
             </h1>
@@ -102,13 +102,13 @@ export const AIHeaderNav: React.FC<{
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {websites && onSelectWebsite && (
             <select
               value={selectedWebsiteId || ''}
               onChange={(e) => onSelectWebsite(e.target.value)}
               disabled={websites.length === 0}
-              className="h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none max-w-full sm:max-w-[230px]"
+              className="h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none w-full sm:w-auto sm:min-w-[200px] sm:max-w-[260px]"
             >
               {websites.length === 0 ? (
                 <option value="">No websites registered</option>
