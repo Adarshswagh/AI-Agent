@@ -27,8 +27,16 @@ export function createApp(): Application {
   // Cookie Parser Middleware
   app.use(cookieParser());
 
-  // Body Parsing Middleware
-  app.use(express.json({ limit: '10mb' }));
+  // Body Parsing Middleware (preserve rawBody buffer for webhook HMAC signature verification)
+  app.use(
+    express.json({
+      limit: '10mb',
+      verify: (req, _res, buf) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (req as any).rawBody = buf;
+      },
+    })
+  );
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
   // Logging Middleware

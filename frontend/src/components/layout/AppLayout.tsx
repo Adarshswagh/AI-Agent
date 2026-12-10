@@ -21,6 +21,13 @@ import {
   Lightbulb,
   Sliders,
   LineChart,
+  Bell,
+  PlugZap,
+  FileText,
+  Users,
+  UserCheck,
+  Workflow,
+  SlidersHorizontal,
   Sun,
   Moon,
   PanelLeftClose,
@@ -38,6 +45,7 @@ export const AppLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [aiMenuOpen, setAiMenuOpen] = useState(true);
+  const [notifMenuOpen, setNotifMenuOpen] = useState(false);
   const [orgDropdownOpen, setOrgDropdownOpen] = useState(false);
   const desktopOrgRef = useRef<HTMLDivElement>(null);
   const mobileOrgRef = useRef<HTMLDivElement>(null);
@@ -80,6 +88,9 @@ export const AppLayout: React.FC = () => {
     if (location.pathname.startsWith('/ai')) {
       setAiMenuOpen(true);
     }
+    if (location.pathname.startsWith('/notifications')) {
+      setNotifMenuOpen(true);
+    }
   }, [location.pathname]);
 
   if (isLoading) {
@@ -107,6 +118,16 @@ export const AppLayout: React.FC = () => {
     { label: 'Business Insights', path: '/ai/insights', icon: LineChart },
   ];
 
+  const notifSubNav = [
+    { label: 'Overview & Analytics', path: '/notifications', icon: Bell, end: true },
+    { label: 'Channels & Accounts', path: '/notifications/settings', icon: PlugZap },
+    { label: 'Templates & AI', path: '/notifications/templates', icon: FileText },
+    { label: 'Team & Roles', path: '/notifications/team', icon: Users },
+    { label: 'Lead Assignment', path: '/notifications/leads', icon: UserCheck },
+    { label: 'Automation Builder', path: '/notifications/automations', icon: Workflow },
+    { label: 'Preferences & Logs', path: '/notifications/preferences', icon: SlidersHorizontal },
+  ];
+
   const manageNav = [
     { label: 'Websites', path: '/websites', icon: Globe },
     { label: 'Add Website', path: '/websites/new', icon: PlusCircle },
@@ -114,11 +135,19 @@ export const AppLayout: React.FC = () => {
   ];
 
   const isAiRoute = location.pathname.startsWith('/ai');
+  const isNotifRoute = location.pathname.startsWith('/notifications');
 
   const getPageBreadcrumb = () => {
     const p = location.pathname;
     if (p === '/dashboard') return 'Overview';
     if (p === '/analytics') return 'Analytics';
+    if (p === '/notifications') return 'Notification Center / Overview';
+    if (p === '/notifications/settings') return 'Notification Center / Channels';
+    if (p === '/notifications/templates') return 'Notification Center / Templates & AI';
+    if (p === '/notifications/team') return 'Notification Center / Team & Roles';
+    if (p === '/notifications/leads') return 'Notification Center / Lead Assignment';
+    if (p === '/notifications/automations') return 'Notification Center / Automation Builder';
+    if (p === '/notifications/preferences') return 'Notification Center / Preferences & Logs';
     if (p === '/ai') return 'AI Intelligence / Overview';
     if (p === '/ai/business-understanding') return 'AI Intelligence / Business Context';
     if (p === '/ai/behaviour') return 'AI Intelligence / Behaviour Analysis';
@@ -272,6 +301,79 @@ export const AppLayout: React.FC = () => {
             {aiMenuOpen && (
               <div className="ml-3 pl-2.5 border-l border-zinc-200 dark:border-zinc-800 space-y-0.5 py-0.5">
                 {aiSubNav.map((sub) => {
+                  const SubIcon = sub.icon;
+                  return (
+                    <NavLink
+                      key={sub.path}
+                      to={sub.path}
+                      end={sub.end}
+                      className={({ isActive }) =>
+                        cn(
+                          'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
+                          isActive
+                            ? 'bg-zinc-900 dark:bg-zinc-800 text-white shadow-2xs'
+                            : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-200'
+                        )
+                      }
+                    >
+                      <SubIcon className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{sub.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Notification Center Section */}
+      <div className="space-y-1">
+        {!isCollapsed && (
+          <p className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-1.5">
+            Communication
+          </p>
+        )}
+
+        {isCollapsed ? (
+          <NavLink
+            to="/notifications"
+            title="Notification Center"
+            className={cn(
+              'flex items-center justify-center rounded-lg px-2 py-2 text-[13px] font-medium transition-all',
+              isNotifRoute
+                ? 'bg-zinc-900 dark:bg-blue-600 text-white shadow-2xs'
+                : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-100'
+            )}
+          >
+            <Bell className="h-4 w-4 shrink-0" />
+          </NavLink>
+        ) : (
+          <div className="space-y-1">
+            <button
+              type="button"
+              onClick={() => setNotifMenuOpen((prev) => !prev)}
+              className={cn(
+                'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors cursor-pointer',
+                isNotifRoute
+                  ? 'bg-blue-50/90 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-500/20'
+                  : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+              )}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <Bell className={cn('h-4 w-4 shrink-0', isNotifRoute ? 'text-blue-600 dark:text-blue-400' : '')} />
+                <span className="truncate">Notification Center</span>
+              </span>
+              {notifMenuOpen ? (
+                <ChevronDown className="h-3.5 w-3.5 opacity-60 shrink-0" />
+              ) : (
+                <ChevronRight className="h-3.5 w-3.5 opacity-60 shrink-0" />
+              )}
+            </button>
+
+            {notifMenuOpen && (
+              <div className="ml-3 pl-2.5 border-l border-zinc-200 dark:border-zinc-800 space-y-0.5 py-0.5">
+                {notifSubNav.map((sub) => {
                   const SubIcon = sub.icon;
                   return (
                     <NavLink

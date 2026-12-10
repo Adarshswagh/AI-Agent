@@ -12,8 +12,10 @@ import {
   Edit2,
   Trash2,
   AlertTriangle,
+  PlugZap,
 } from 'lucide-react';
 import apiClient from '../../services/api';
+import { notificationsApi } from '../notifications/notificationsApi';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -22,7 +24,7 @@ import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
 
 export const AdminPortalPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'organizations' | 'websites' | 'scans'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'organizations' | 'websites' | 'scans' | 'providers'>('overview');
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [overview, setOverview] = useState<any>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,6 +35,14 @@ export const AdminPortalPage: React.FC = () => {
   const [websites, setWebsites] = useState<any[]>([]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [scans, setScans] = useState<any[]>([]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [sharedProviders, setSharedProviders] = useState<any[]>([]);
+  const [spChannel, setSpChannel] = useState('EMAIL');
+  const [spProvider, setSpProvider] = useState('SMTP');
+  const [spDisplay, setSpDisplay] = useState('Platform Shared Email');
+  const [spQuota, setSpQuota] = useState(1000);
+  const [spSenderEmail, setSpSenderEmail] = useState('');
+  const [spSecretKey, setSpSecretKey] = useState('');
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -55,19 +65,21 @@ export const AdminPortalPage: React.FC = () => {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [overviewRes, usersRes, orgsRes, websitesRes, scansRes] = await Promise.all([
+      const [overviewRes, usersRes, orgsRes, websitesRes, scansRes, sharedRes] = await Promise.allSettled([
         apiClient.get('/api/admin/overview'),
         apiClient.get('/api/admin/users'),
         apiClient.get('/api/admin/organizations'),
         apiClient.get('/api/admin/websites'),
         apiClient.get('/api/admin/scans'),
+        notificationsApi.listAdminSharedProviders(),
       ]);
 
-      setOverview(overviewRes.data.data);
-      setUsers(usersRes.data.data);
-      setOrganizations(orgsRes.data.data);
-      setWebsites(websitesRes.data.data);
-      setScans(scansRes.data.data);
+      if (overviewRes.status === 'fulfilled') setOverview(overviewRes.value.data.data);
+      if (usersRes.status === 'fulfilled') setUsers(usersRes.value.data.data);
+      if (orgsRes.status === 'fulfilled') setOrganizations(orgsRes.value.data.data);
+      if (websitesRes.status === 'fulfilled') setWebsites(websitesRes.value.data.data);
+      if (scansRes.status === 'fulfilled') setScans(scansRes.value.data.data);
+      if (sharedRes.status === 'fulfilled') setSharedProviders(sharedRes.value.data.data || []);
     } catch {
       toast.error('Failed to load Admin portal data.');
     } finally {
@@ -250,6 +262,7 @@ export const AdminPortalPage: React.FC = () => {
           { key: 'organizations', label: `Organizations (${organizations.length})`, icon: Building2 },
           { key: 'websites', label: `Websites (${websites.length})`, icon: Globe },
           { key: 'scans', label: `Scan Audits (${scans.length})`, icon: Clock },
+          { key: 'providers', label: `Shared Providers (${sharedProviders.length})`, icon: PlugZap },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
@@ -553,6 +566,88 @@ export const AdminPortalPage: React.FC = () => {
       )}
 
       {/* TAB: OVERVIEW */}
+      {activeTab === 'providers' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Configure Model B Shared Provider</CardTitle>
+              <CardDescription>Allow tenant businesses to opt into shared platform credentials with daily limits.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  try {
+                    await notificationsApi.saveAdminSharedProvider({
+                      channel: spChannel,
+                      providerName: spProvider,
+                      displayName: spDisplay,
+                      dailyQuotaLimit: Number(spQuota),
+                      senderConfig: spChannel === 'EMAIL' ? { senderEmail: spSenderEmail } : { senderId: spSenderEmail },
+                      credentials: { apiKey: spSecretKey },
+                      isActive: true,
+                    });
+                    toast.success('Shared provider saved & encrypted');
+                    setSpSecretKey('');
+                    loadData();
+                  } catch {
+                    toast.error('Failed to save shared provider');
+                  }
+                }}
+                className="space-y-3"
+              >
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <label className="block mb-1 font-medium text-zinc-700 dark:text-zinc-300">Channel</label>
+                    <select value={spChannel} onChange={(e) => setSpChannel(e.target.value)} className="w-full h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5">
+                      <option value="EMAIL">EMAIL</option>
+                      <option value="WHATSAPP">WHATSAPP</option>
+                      <option value="SMS">SMS</option>
+                      <option value="PUSH">PUSH</option>
+                    </select>
+                  </div>
+                  <Input label="Provider Name" value={spProvider} onChange={(e) => setSpProvider(e.target.value)} required />
+                </div>
+                <Input label="Display Label" value={spDisplay} onChange={(e) => setSpDisplay(e.target.value)} required />
+                <div className="grid grid-cols-2 gap-3">
+                  <Input label="Sender Email / ID" value={spSenderEmail} onChange={(e) => setSpSenderEmail(e.target.value)} placeholder="noreply@webpilot.ai" />
+                  <Input label="Daily Quota Limit" type="number" min={1} value={spQuota} onChange={(e) => setSpQuota(Number(e.target.value))} />
+                </div>
+                <Input label="API Key / Access Token / Password" type="password" value={spSecretKey} onChange={(e) => setSpSecretKey(e.target.value)} required />
+                <Button type="submit">Save Shared Provider</Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Active Shared Providers</CardTitle>
+              <CardDescription>Encrypted credentials currently available for Model B tenants.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              {sharedProviders.length > 0 ? sharedProviders.map((sp) => (
+                <div key={sp.id} className="p-3.5 rounded-lg border border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="info" size="sm">{sp.channel}</Badge>
+                      <span className="font-semibold text-zinc-900 dark:text-white">{sp.displayName}</span>
+                    </div>
+                    <p className="text-[11px] font-mono text-zinc-500 mt-1">
+                      {sp.providerName} • Daily limit: {sp.dailyQuotaLimit}
+                    </p>
+                  </div>
+                  <Badge variant={sp.isActive ? 'success' : 'warning'} size="sm">
+                    {sp.isActive ? 'Active' : 'Paused'}
+                  </Badge>
+                </div>
+              )) : (
+                <p className="text-zinc-500 py-6 text-center">No Model B shared providers configured yet.</p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Card>

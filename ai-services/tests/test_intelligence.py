@@ -13,6 +13,7 @@ from app.models.intelligence import (
     RecommendationRequest,
     PersonalizationSuggestionRequest,
     BusinessInsightsRequest,
+    NotificationTemplateRequest,
 )
 
 
@@ -155,6 +156,20 @@ class TestPhase3Intelligence(unittest.IsolatedAsyncioTestCase):
             ins_res = await intelligence_service.generate_business_insights(ins_req)
             self.assertEqual(ins_res.priority, "HIGH")
             self.assertTrue(len(ins_res.action_plan) >= 3)
+
+            tpl_req = NotificationTemplateRequest(
+                business_name="SunPeak Solar",
+                industry="Solar",
+                channel="WHATSAPP",
+                purpose="Solar Installation Enquiry",
+                tone="Friendly",
+                language="Marathi",
+                prompt="Generate a professional WhatsApp message for a new solar installation enquiry",
+            )
+            tpl_res = await intelligence_service.generate_notification_template(tpl_req)
+            self.assertIn("{{customer_name}}", tpl_res.body)
+            self.assertIn("{{business_name}}", tpl_res.body)
+            self.assertIsNotNone(tpl_res.meta_template_note)
 
 
 if __name__ == "__main__":

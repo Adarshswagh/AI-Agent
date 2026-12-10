@@ -50,6 +50,8 @@ model User {
   refreshTokens    RefreshToken[]
   verifyTokens     EmailVerificationToken[]
   resetTokens      PasswordResetToken[]
+  pushDevices      PushDeviceSubscription[]
+  notificationPreferences NotificationPreference[]
   createdAt        DateTime               @default(now())
   updatedAt        DateTime               @updatedAt
 
@@ -66,6 +68,14 @@ model Organization {
   customFields DynamicFieldDefinition[]
   aiSettings   AISettings?
   aiUsageLogs  AIUsageLog[]
+  businessIntegrations   BusinessIntegration[]
+  leads                  Lead[]
+  leadAssignmentRules    LeadAssignmentRule[]
+  notificationTemplates  NotificationTemplate[]
+  notificationAutomations NotificationAutomation[]
+  notificationLogs       NotificationLog[]
+  notificationPrefs      NotificationPreference[]
+  whatsappConversations  WhatsAppConversation[]
   createdAt    DateTime               @default(now())
   updatedAt    DateTime               @updatedAt
 
@@ -77,14 +87,27 @@ model OrganizationMember {
   organizationId String
   userId         String
   role           Role         @default(MEMBER)
+  teamRole       TeamRole     @default(SALES_EXECUTIVE)
+  department     String?
+  designation    String?
+  phoneNumber    String?
+  languagesJson  Json?
+  permissionsJson Json?
+  maxActiveLeads Int          @default(25)
+  isActive       Boolean      @default(true)
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignedLeads  Lead[]       @relation("AssignedMemberLeads")
+  leadAssignments LeadAssignment[]
+  leadActivities LeadActivity[]
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
   @@unique([organizationId, userId])
   @@index([organizationId])
   @@index([userId])
+  @@index([teamRole])
+  @@index([isActive])
 }
 
 model Website {
@@ -114,6 +137,11 @@ model Website {
   personalizationRules PersonalizationRule[]
   insightReports   BusinessInsightReport[]
   aiUsageLogs      AIUsageLog[]
+  leads            Lead[]
+  notificationTemplates  NotificationTemplate[]
+  notificationAutomations NotificationAutomation[]
+  notificationLogs       NotificationLog[]
+  whatsappConversations  WhatsAppConversation[]
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
 
@@ -594,4 +622,410 @@ model BusinessInsightReport {
   @@index([websiteId])
   @@index([periodType])
   @@index([createdAt])
+}
+
+// ==========================================
+// PHASE 4: NOTIFICATIONS & COMMUNICATION SYSTEM
+// ==========================================
+
+enum TeamRole {
+  BUSINESS_OWNER
+  ADMIN
+  SALES_MANAGER
+  SALES_EXECUTIVE
+  MARKETING_MANAGER
+  SUPPORT_EXECUTIVE
+}
+
+enum CommunicationChannel {
+  EMAIL
+  WHATSAPP
+  SMS
+  PUSH
+}
+
+enum IntegrationModel {
+  OWN
+  SHARED
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  PROPOSAL_SENT
+  CONVERTED
+  LOST
+}
+
+enum AssignmentMethod {
+  MANUAL
+  ROUND_ROBIN
+  SMART
+}
+
+enum NotificationDeliveryStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  RETRIED
+}
+
+enum AutomationTriggerType {
+  NEW_LEAD_CREATED
+  LEAD_ASSIGNED
+  LEAD_STATUS_CHANGED
+  APPOINTMENT_BOOKED
+  APPOINTMENT_RESCHEDULED
+  APPOINTMENT_CANCELLED
+  PAYMENT_RECEIVED
+  CUSTOMER_REPLY_RECEIVED
+  LEAD_INACTIVE
+  FOLLOW_UP_DUE
+}
+
+model PlatformSharedProvider {
+  id                   String               @id @default(uuid())
+  channel              CommunicationChannel
+  providerName         String               // SMTP | RESEND | SES | WHATSAPP_CLOUD | MSG91 | TWILIO | FCM
+  displayName          String
+  senderConfig         Json?                // Non-secret config: senderEmail, phoneNumberId, senderId, dltEntityId
+  credentialsEncrypted String               @db.Text
+  dailyQuotaLimit      Int                  @default(1000)
+  monthlyQuotaLimit    Int                  @default(25000)
+  isActive             Boolean              @default(true)
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  @@unique([channel, providerName])
+  @@index([channel])
+  @@index([isActive])
+}
+
+model BusinessIntegration {
+  id                   String               @id @default(uuid())
+  organizationId       String
+  channel              CommunicationChannel
+  integrationModel     IntegrationModel     @default(OWN)
+  providerName         String               // SMTP | RESEND | SES | WHATSAPP_CLOUD | MSG91 | TWILIO | FCM | PLATFORM_SHARED
+  senderConfig         Json?                // senderName, senderEmail, replyTo, phoneNumberId, wabaId, senderId, dltEntityId
+  credentialsEncrypted String?              @db.Text
+  isVerified           Boolean              @default(false)
+  isActive             Boolean              @default(false)
+  lastTestedAt         DateTime?
+  lastTestError        String?              @db.Text
+  organization         Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  @@unique([organizationId, channel])
+  @@index([organizationId])
+  @@index([channel])
+  @@index([isActive])
+}
+
+model PushDeviceSubscription {
+  id             String       @id @default(uuid())
+  organizationId String
+  userId         String
+  deviceToken    String
+  platform       String       @default("WEB") // WEB | ANDROID | IOS
+  deviceLabel    String?
+  userAgent      String?
+  isActive       Boolean      @default(true)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([userId, deviceToken])
+  @@index([organizationId])
+  @@index([userId])
+  @@index([isActive])
+}
+
+model Lead {
+  id                 String              @id @default(uuid())
+  organizationId     String
+  websiteId          String?
+  assignedToMemberId String?
+  customerName       String
+  email              String?
+  phone              String?
+  location           String?
+  productOrService   String?
+  industryName       String?
+  category           String?
+  source             String              @default("website")
+  preferredLanguage  String              @default("English")
+  status             LeadStatus          @default(NEW)
+  followUpStatus     String              @default("PENDING") // PENDING | SCHEDULED | CONTACTED | ESCALATED
+  emailOptIn         Boolean             @default(true)
+  smsOptIn           Boolean             @default(true)
+  whatsappOptIn      Boolean             @default(false)
+  metadataJson       Json?
+  lastContactedAt    DateTime?
+  assignedAt         DateTime?
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  website            Website?            @relation(fields: [websiteId], references: [id], onDelete: SetNull)
+  assignedTo         OrganizationMember? @relation("AssignedMemberLeads", fields: [assignedToMemberId], references: [id], onDelete: SetNull)
+  assignments        LeadAssignment[]
+  activities         LeadActivity[]
+  notificationLogs   NotificationLog[]
+  deletedAt          DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@index([organizationId])
+  @@index([websiteId])
+  @@index([assignedToMemberId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model LeadAssignment {
+  id                 String             @id @default(uuid())
+  organizationId     String
+  leadId             String
+  memberId           String
+  method             AssignmentMethod   @default(MANUAL)
+  assignedByUserId   String?
+  ruleId             String?
+  reason             String?
+  lead               Lead               @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  member             OrganizationMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  createdAt          DateTime           @default(now())
+
+  @@index([organizationId])
+  @@index([leadId])
+  @@index([memberId])
+  @@index([createdAt])
+}
+
+model LeadActivity {
+  id             String              @id @default(uuid())
+  organizationId String
+  leadId         String
+  memberId       String?
+  activityType   String              // CREATED | ASSIGNED | STATUS_CHANGED | NOTE | MESSAGE_SENT | CUSTOMER_REPLY | ESCALATED
+  summary        String              @db.Text
+  metadata       Json?
+  lead           Lead                @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  member         OrganizationMember? @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  createdAt      DateTime            @default(now())
+
+  @@index([organizationId])
+  @@index([leadId])
+  @@index([createdAt])
+}
+
+model LeadAssignmentRule {
+  id             String           @id @default(uuid())
+  organizationId String
+  name           String
+  method         AssignmentMethod @default(SMART)
+  priority       Int              @default(1)
+  conditionsJson Json             // { location, productOrService, industry, category, language, maxWorkload }
+  targetMemberIds Json            // array of OrganizationMember IDs
+  roundRobinCursor Int            @default(0)
+  isActive       Boolean          @default(true)
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([organizationId])
+  @@index([isActive])
+  @@index([priority])
+}
+
+model NotificationTemplate {
+  id                 String                        @id @default(uuid())
+  organizationId     String
+  websiteId          String?
+  name               String
+  channel            CommunicationChannel
+  category           String                        @default("LEAD") // LEAD | APPOINTMENT | FOLLOW_UP | ALERT | SYSTEM
+  language           String                        @default("English")
+  tone               String?                       @default("Professional")
+  subject            String?
+  body               String                        @db.Text
+  variablesJson      Json?
+  metaTemplateName   String?
+  metaLanguageCode   String?                       @default("en_US")
+  metaApprovalStatus String?                       // APPROVED | PENDING | REJECTED (synced from Meta)
+  dltTemplateId      String?
+  isAiGenerated      Boolean                       @default(false)
+  approvalStatus     PersonalizationApprovalStatus @default(APPROVED)
+  isActive           Boolean                       @default(true)
+  organization       Organization                  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  website            Website?                      @relation(fields: [websiteId], references: [id], onDelete: SetNull)
+  createdAt          DateTime                      @default(now())
+  updatedAt          DateTime                      @updatedAt
+
+  @@index([organizationId])
+  @@index([websiteId])
+  @@index([channel])
+  @@index([isActive])
+}
+
+model WhatsAppConversation {
+  id                    String            @id @default(uuid())
+  organizationId        String
+  websiteId             String?
+  leadId                String?
+  customerPhone         String
+  customerName          String?
+  lastCustomerMessageAt DateTime?         // Enforces Meta 24-hour customer service window
+  lastMessagePreview    String?
+  unreadCount           Int               @default(0)
+  organization          Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  website               Website?          @relation(fields: [websiteId], references: [id], onDelete: SetNull)
+  messages              WhatsAppMessage[]
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  @@unique([organizationId, customerPhone])
+  @@index([organizationId])
+  @@index([leadId])
+  @@index([updatedAt])
+}
+
+model WhatsAppMessage {
+  id                String                     @id @default(uuid())
+  conversationId    String
+  organizationId    String
+  direction         String                     // INBOUND | OUTBOUND
+  messageType       String                     @default("template") // template | text
+  templateName      String?
+  content           String                     @db.Text
+  metaMessageId     String?                    @unique
+  deliveryStatus    NotificationDeliveryStatus @default(QUEUED)
+  errorMessage      String?
+  conversation      WhatsAppConversation       @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  createdAt         DateTime                   @default(now())
+
+  @@index([conversationId])
+  @@index([organizationId])
+  @@index([metaMessageId])
+}
+
+model NotificationAutomation {
+  id             String                    @id @default(uuid())
+  organizationId String
+  websiteId      String?
+  name           String
+  description    String?
+  triggerType    AutomationTriggerType
+  conditionsJson Json?
+  nodesJson      Json                      // Visual builder nodes: TRIGGER | CONDITION | DELAY | ACTION
+  edgesJson      Json                      // Directed graph edges
+  isActive       Boolean                   @default(true)
+  organization   Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  website        Website?                  @relation(fields: [websiteId], references: [id], onDelete: SetNull)
+  runs           NotificationAutomationRun[]
+  logs           NotificationLog[]
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  @@index([organizationId])
+  @@index([triggerType])
+  @@index([isActive])
+}
+
+model NotificationAutomationRun {
+  id             String                 @id @default(uuid())
+  automationId   String
+  organizationId String
+  leadId         String?
+  idempotencyKey String                 @unique
+  status         String                 @default("RUNNING") // RUNNING | WAITING_DELAY | COMPLETED | FAILED | SKIPPED
+  traceJson      Json?
+  errorMessage   String?                @db.Text
+  automation     NotificationAutomation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  startedAt      DateTime               @default(now())
+  completedAt    DateTime?
+
+  @@index([automationId])
+  @@index([organizationId])
+  @@index([leadId])
+  @@index([status])
+}
+
+model NotificationPreference {
+  id                String       @id @default(uuid())
+  organizationId    String
+  userId            String
+  eventType         String       // NEW_LEAD | LEAD_ASSIGNED | LEAD_REASSIGNED | FOLLOW_UP | APPOINTMENT | DAILY_REPORT | INTEGRATION_FAILED | TEAM_ACTIVITY | MANAGER_ALERT
+  emailEnabled      Boolean      @default(true)
+  smsEnabled        Boolean      @default(false)
+  whatsappEnabled   Boolean      @default(false)
+  pushEnabled       Boolean      @default(true)
+  isMandatory       Boolean      @default(false)
+  consentGranted    Boolean      @default(true)
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  updatedAt         DateTime     @updatedAt
+
+  @@unique([organizationId, userId, eventType])
+  @@index([organizationId])
+  @@index([userId])
+}
+
+model NotificationLog {
+  id                 String                     @id @default(uuid())
+  organizationId     String
+  websiteId          String?
+  leadId             String?
+  templateId         String?
+  automationId       String?
+  idempotencyKey     String?                    @unique
+  channel            CommunicationChannel
+  provider           String
+  integrationModel   IntegrationModel           @default(OWN)
+  recipient          String
+  subject            String?
+  renderedBody       String                     @db.Text
+  status             NotificationDeliveryStatus @default(QUEUED)
+  retryCount         Int                        @default(0)
+  providerMessageId  String?
+  errorMessage       String?                    @db.Text
+  sentAt             DateTime?
+  deliveredAt        DateTime?
+  readAt             DateTime?
+  failedAt           DateTime?
+  organization       Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  website            Website?                   @relation(fields: [websiteId], references: [id], onDelete: SetNull)
+  lead               Lead?                      @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  automation         NotificationAutomation?    @relation(fields: [automationId], references: [id], onDelete: SetNull)
+  jobs               NotificationJob[]
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+
+  @@index([organizationId])
+  @@index([channel])
+  @@index([status])
+  @@index([providerMessageId])
+  @@index([createdAt])
+}
+
+model NotificationJob {
+  id             String               @id @default(uuid())
+  organizationId String
+  logId          String?
+  queueName      String
+  bullJobId      String?
+  jobType        String
+  payloadJson    Json
+  attempts       Int                  @default(0)
+  maxAttempts    Int                  @default(3)
+  status         String               @default("QUEUED") // QUEUED | PROCESSING | COMPLETED | DEAD_LETTER
+  lastError      String?              @db.Text
+  log            NotificationLog?     @relation(fields: [logId], references: [id], onDelete: SetNull)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  @@index([organizationId])
+  @@index([queueName])
+  @@index([status])
 }

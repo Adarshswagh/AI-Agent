@@ -23,6 +23,9 @@ const envSchema = z
       .default('true')
       .transform((val) => val === 'true'),
     AI_SERVICE_URL: z.string().default('http://127.0.0.1:8000'),
+    CREDENTIALS_ENCRYPTION_KEY: z.string().default('webpilot_dev_credentials_encryption_key_32b'),
+    WHATSAPP_VERIFY_TOKEN: z.string().default('webpilot_whatsapp_verify_2026'),
+    WHATSAPP_APP_SECRET: z.string().optional().default(''),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production') {

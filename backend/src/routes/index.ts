@@ -13,6 +13,12 @@ import { adminRouter } from '../modules/admin/admin.routes';
 import { trackingRouter } from '../modules/tracking/tracking.routes';
 import { analyticsRouter } from '../modules/analytics/analytics.routes';
 import { aiIntelligenceRouter } from '../modules/ai-intelligence/ai-intelligence.routes';
+import {
+  notificationRouter,
+  teamRouter,
+  leadRouter,
+  webhookRouter,
+} from '../modules/notifications/notification.routes';
 
 export const rootRouter = Router();
 
@@ -45,3 +51,9 @@ rootRouter.use('/api/analytics', analyticsRouter);
 
 // Phase 3 AI Intelligence API routes
 rootRouter.use('/api/ai-intelligence', aiIntelligenceRouter);
+
+// Phase 4 Notification & Communication System routes
+rootRouter.use('/api/notifications', notificationRouter);
+rootRouter.use('/api/team', teamRouter);
+rootRouter.use('/api/leads', leadRouter);
+rootRouter.use('/api/webhooks', webhookRouter);

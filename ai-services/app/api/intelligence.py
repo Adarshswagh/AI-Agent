@@ -12,6 +12,8 @@ from app.models.intelligence import (
     PersonalizationSuggestionResponse,
     BusinessInsightsRequest,
     BusinessInsightResponse,
+    NotificationTemplateRequest,
+    NotificationTemplateResponse,
 )
 
 router = APIRouter(prefix="/ai/intelligence", tags=["AI Intelligence Engine"])
@@ -51,3 +53,9 @@ async def suggest_personalization(request: PersonalizationSuggestionRequest):
 async def generate_business_insights(request: BusinessInsightsRequest):
     """Module 6: Generate periodic Daily/Weekly/Monthly AI Business Insights & Action Plans."""
     return await intelligence_service.generate_business_insights(request)
+
+
+@router.post("/notification-template", response_model=NotificationTemplateResponse)
+async def generate_notification_template(request: NotificationTemplateRequest):
+    """Phase 4: Generate multi-channel notification templates using Phase 3 AI engine."""
+    return await intelligence_service.generate_notification_template(request)

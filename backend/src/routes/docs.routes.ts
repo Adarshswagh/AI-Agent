@@ -156,6 +156,36 @@ export const openApiSpec = {
     '/api/ai-intelligence/insights/{websiteId}/generate': {
       post: { summary: 'Generate Daily/Weekly/Monthly Business Insights & action plans', tags: ['AI Intelligence'], security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
     },
+    '/api/notifications/integrations': {
+      get: { summary: 'List masked channel integrations (Model A & Model B)', tags: ['Notification Center'], security: [{ bearerAuth: [] }], responses: { 200: { description: 'OK' } } },
+      put: { summary: 'Configure encrypted Email/WhatsApp/SMS/Push channel', tags: ['Notification Center'], security: [{ bearerAuth: [] }], responses: { 200: { description: 'Saved' } } },
+    },
+    '/api/notifications/templates': {
+      get: { summary: 'List channel notification templates', tags: ['Notification Center'], security: [{ bearerAuth: [] }], responses: { 200: { description: 'OK' } } },
+      post: { summary: 'Create notification template with variable safety check', tags: ['Notification Center'], security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/notifications/templates/ai-generate': {
+      post: { summary: 'Generate draft template using Phase 3 AI engine (requires human approval)', tags: ['Notification Center'], security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created PENDING_REVIEW' } } },
+    },
+    '/api/team/members': {
+      get: { summary: 'List tenant team members & workload', tags: ['Team & RBAC'], security: [{ bearerAuth: [] }], responses: { 200: { description: 'OK' } } },
+      post: { summary: 'Add or invite team member with role & department', tags: ['Team & RBAC'], security: [{ bearerAuth: [] }], responses: { 201: { description: 'Added' } } },
+    },
+    '/api/leads': {
+      get: { summary: 'List tenant leads with assignment history', tags: ['Lead Assignment'], security: [{ bearerAuth: [] }], responses: { 200: { description: 'OK' } } },
+      post: { summary: 'Create lead & trigger Round-Robin / Smart assignment + automations', tags: ['Lead Assignment'], security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/notifications/automations': {
+      get: { summary: 'List notification workflow automations', tags: ['Automation'], security: [{ bearerAuth: [] }], responses: { 200: { description: 'OK' } } },
+      post: { summary: 'Create Trigger -> Condition -> Delay -> Action workflow', tags: ['Automation'], security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/notifications/analytics': {
+      get: { summary: 'Real channel, provider & automation delivery analytics', tags: ['Notification Analytics'], security: [{ bearerAuth: [] }], responses: { 200: { description: 'OK' } } },
+    },
+    '/api/webhooks/whatsapp': {
+      get: { summary: 'Meta WhatsApp Webhook challenge verification', tags: ['Webhooks'], responses: { 200: { description: 'Verified' } } },
+      post: { summary: 'Meta WhatsApp incoming messages & delivery status webhook (HMAC verified)', tags: ['Webhooks'], responses: { 200: { description: 'Processed' } } },
+    },
   },
 };
 

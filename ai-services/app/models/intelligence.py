@@ -168,3 +168,29 @@ class BusinessInsightResponse(BaseModel):
     priority: str = "MEDIUM"
     confidence_level: float = Field(ge=0.0, le=1.0)
     ai_meta: AIExecutionMetadata
+
+
+# -----------------------------------------
+# PHASE 4: AI NOTIFICATION TEMPLATE GENERATOR
+# -----------------------------------------
+class NotificationTemplateRequest(BaseModel):
+    business_name: str
+    industry: Optional[str] = None
+    business_description: Optional[str] = None
+    channel: str  # EMAIL | SMS | WHATSAPP | PUSH
+    purpose: str = "Lead Confirmation"
+    customer_type: str = "Prospective Customer"
+    tone: str = "Professional"
+    language: str = "English"
+    prompt: str
+    provider_override: Optional[str] = None
+    model_override: Optional[str] = None
+
+
+class NotificationTemplateResponse(BaseModel):
+    suggested_name: str
+    subject: Optional[str] = None
+    body: str
+    variables_used: List[str] = []
+    meta_template_note: Optional[str] = None
+    ai_meta: AIExecutionMetadata

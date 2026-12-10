@@ -1,5 +1,18 @@
 import { Request, Response, NextFunction } from 'express';
 import { adminService } from './admin.service';
+import { adminCommunicationService } from './admin-communication.service';
+import { z } from 'zod';
+
+const sharedProviderSchema = z.object({
+  channel: z.enum(['EMAIL', 'WHATSAPP', 'SMS', 'PUSH']),
+  providerName: z.string().min(2).max(60),
+  displayName: z.string().min(2).max(120),
+  senderConfig: z.record(z.unknown()).optional(),
+  credentials: z.record(z.unknown()).optional(),
+  dailyQuotaLimit: z.number().int().min(1).max(1000000).optional(),
+  monthlyQuotaLimit: z.number().int().min(1).max(10000000).optional(),
+  isActive: z.boolean().optional(),
+});
 
 export class AdminController {
   async getOverview(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -113,6 +126,25 @@ export class AdminController {
       const id = String(req.params.id);
       await adminService.deleteScan(id);
       res.status(200).json({ success: true, message: 'Scan record deleted successfully' });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async listSharedProviders(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const data = await adminCommunicationService.listSharedProviders();
+      res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async upsertSharedProvider(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const body = sharedProviderSchema.parse(req.body);
+      const data = await adminCommunicationService.upsertSharedProvider(body);
+      res.status(200).json({ success: true, data });
     } catch (error) {
       next(error);
     }

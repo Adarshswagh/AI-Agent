@@ -23,3 +23,10 @@ adminRouter.delete('/websites/:id', (req, res, next) => adminController.deleteWe
 adminRouter.get('/scans', (req, res, next) => adminController.getScans(req, res, next));
 adminRouter.delete('/scans/:id', (req, res, next) => adminController.deleteScan(req, res, next));
 
+adminRouter.get('/communication-providers', (req, res, next) =>
+  adminController.listSharedProviders(req, res, next)
+);
+adminRouter.put('/communication-providers', (req, res, next) =>
+  adminController.upsertSharedProvider(req, res, next)
+);
+

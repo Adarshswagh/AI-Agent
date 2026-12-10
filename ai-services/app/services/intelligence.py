@@ -19,6 +19,8 @@ from app.models.intelligence import (
     PersonalizationSuggestionResponse,
     BusinessInsightsRequest,
     BusinessInsightResponse,
+    NotificationTemplateRequest,
+    NotificationTemplateResponse,
 )
 
 logger = logging.getLogger("webpilot-ai-services.intelligence")
@@ -548,6 +550,91 @@ Return STRICT JSON:
             ],
             priority="HIGH" if (bounce >= 65 or len(req.anomalies_detected) > 0) else "MEDIUM",
             confidence_level=0.82 if sessions >= 5 else 0.65,
+            ai_meta=meta,
+        )
+
+    # -------------------------------------------------------------
+    # PHASE 4: AI NOTIFICATION TEMPLATE GENERATOR
+    # -------------------------------------------------------------
+    async def generate_notification_template(
+        self, req: NotificationTemplateRequest
+    ) -> NotificationTemplateResponse:
+        allowed_vars = [
+            "business_name", "business_owner", "customer_name", "customer_email",
+            "customer_phone", "lead_id", "lead_status", "assigned_to",
+            "product_name", "service_name", "appointment_date", "appointment_time",
+        ]
+        system_prompt = (
+            "You are a Business Communication Copywriter. Write compliant, concise, high-converting notification templates. "
+            f"Use ONLY these template variables with double braces when needed: {', '.join('{{' + v + '}}' for v in allowed_vars)}."
+        )
+        prompt = f"""Generate a {req.channel} notification template for:
+Business Name: {req.business_name}
+Industry: {req.industry or 'General'}
+Business Description: {req.business_description or 'N/A'}
+Purpose: {req.purpose}
+Target Customer Type: {req.customer_type}
+Tone: {req.tone}
+Language: {req.language}
+User Request: {req.prompt}
+
+Return STRICT JSON:
+{{
+  "suggested_name": "Short descriptive template title",
+  "subject": "Email subject or Push notification title (null for SMS/WhatsApp body-only)",
+  "body": "Full message body in {req.language} using valid {{{{variable}}}} placeholders",
+  "variables_used": ["customer_name", "business_name"],
+  "meta_template_note": "Compliance note (e.g. WhatsApp Meta utility template guideline or SMS DLT variable note)"
+}}"""
+
+        parsed, meta = await self._call_llm_json(
+            prompt, system_prompt, req.provider_override, req.model_override
+        )
+        if parsed and parsed.get("body"):
+            return NotificationTemplateResponse(
+                suggested_name=str(parsed.get("suggested_name") or f"{req.channel} - {req.purpose}"),
+                subject=str(parsed["subject"]) if parsed.get("subject") else None,
+                body=str(parsed["body"]),
+                variables_used=[str(v) for v in (parsed.get("variables_used") or [])],
+                meta_template_note=str(parsed.get("meta_template_note")) if parsed.get("meta_template_note") else None,
+                ai_meta=meta,
+            )
+
+        # Deterministic multilingual fallback (English / Hindi / Marathi)
+        lang = req.language.strip().lower()
+        ch = req.channel.upper()
+        if "marathi" in lang:
+            subj = f"{{{{business_name}}}} - {req.purpose}" if ch in ("EMAIL", "PUSH") else None
+            body = (
+                "नमस्कार {{customer_name}}, {{business_name}} कडून तुमच्या {{product_name}} चौकशीबद्दल धन्यवाद. "
+                "आमचे प्रतिनिधी {{assigned_to}} लवकरच तुमच्याशी ({{customer_phone}}) संपर्क साधतील."
+            )
+        elif "hindi" in lang:
+            subj = f"{{{{business_name}}}} - {req.purpose}" if ch in ("EMAIL", "PUSH") else None
+            body = (
+                "नमस्ते {{customer_name}}, {{business_name}} में आपकी {{product_name}} पूछताछ के लिए धन्यवाद। "
+                "हमारे प्रतिनिधि {{assigned_to}} जल्द ही आपसे संपर्क करेंगे।"
+            )
+        else:
+            subj = f"{{{{business_name}}}}: {req.purpose} (#{{{{lead_id}}}})" if ch in ("EMAIL", "PUSH") else None
+            body = (
+                f"Hello {{{{customer_name}}}}, thank you for contacting {{{{business_name}}}} regarding {{{{product_name}}}}. "
+                f"Your request (#{{{{lead_id}}}}) is assigned to {{{{assigned_to}}}}, who will connect with you shortly."
+            )
+
+        note = (
+            "WhatsApp template must be approved in Meta Business Manager before sending outside the 24h window."
+            if ch == "WHATSAPP"
+            else "Ensure SMS template matches your registered DLT template if sending in India."
+            if ch == "SMS"
+            else None
+        )
+        return NotificationTemplateResponse(
+            suggested_name=f"{req.purpose} ({req.language})",
+            subject=subj,
+            body=body,
+            variables_used=["customer_name", "business_name", "product_name", "lead_id", "assigned_to"],
+            meta_template_note=note,
             ai_meta=meta,
         )
 
