@@ -42,6 +42,8 @@ import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
 import { cn } from '../../utils';
 
+const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
+
 export const AnalyticsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'overview' | 'visitors' | 'pages' | 'live' | 'funnel' | 'events' | 'sdk'>('overview');
   const [range, setRange] = useState<'today' | 'yesterday' | '7d' | '30d' | '90d'>('30d');
@@ -189,7 +191,7 @@ export const AnalyticsPage: React.FC = () => {
         source: 'direct',
       };
 
-      const res = await fetch('http://localhost:5000/api/v1/tracking/collect', {
+      const res = await fetch(`${API_BASE_URL}/api/v1/tracking/collect`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -1226,7 +1228,7 @@ export const AnalyticsPage: React.FC = () => {
                   'Paste the WebPilot script embed snippet directly above </head>.',
                   'Deploy your site. Pageviews, referrers, and sessions will track automatically!',
                 ],
-                code: `<script\n  async\n  src="http://localhost:5000/sdk.js"\n  data-site-id="${siteTrackingId}">\n</script>`,
+                code: `<script\n  async\n  src="${API_BASE_URL}/sdk.js"\n  data-site-id="${siteTrackingId}">\n</script>`,
                 customCode: `<button onclick="WebPilot.track('contact_submit', { form: 'lead_form' })">\n  Submit Enquiry\n</button>`,
               },
               {
@@ -1240,7 +1242,7 @@ export const AnalyticsPage: React.FC = () => {
                   'WebPilot automatically intercepts client-side routing on page changes.',
                   'Trigger custom events from any React component or button click.',
                 ],
-                code: `<script\n  async\n  src="http://localhost:5000/sdk.js"\n  data-site-id="${siteTrackingId}">\n</script>`,
+                code: `<script\n  async\n  src="${API_BASE_URL}/sdk.js"\n  data-site-id="${siteTrackingId}">\n</script>`,
                 customCode: `// Inside any React Component:\nexport function AddToCartButton({ product }) {\n  const handleAddToCart = () => {\n    (window as any).WebPilot?.track('add_to_cart', {\n      product_id: product.id,\n      name: product.name,\n      price: product.price\n    });\n  };\n\n  return <button onClick={handleAddToCart}>Add to Cart</button>;\n}`,
               },
               {
@@ -1255,7 +1257,7 @@ export const AnalyticsPage: React.FC = () => {
                   'Add the Script component inside <head> with strategy="afterInteractive".',
                   'Next.js route changes will be tracked cleanly without duplicate calls.',
                 ],
-                code: `import Script from 'next/script';\n\nexport default function RootLayout({ children }: { children: React.ReactNode }) {\n  return (\n    <html lang="en">\n      <head>\n        <Script\n          src="http://localhost:5000/sdk.js"\n          data-site-id="${siteTrackingId}"\n          strategy="afterInteractive"\n        />\n      </head>\n      <body>{children}</body>\n    </html>\n  );\n}`,
+                code: `import Script from 'next/script';\n\nexport default function RootLayout({ children }: { children: React.ReactNode }) {\n  return (\n    <html lang="en">\n      <head>\n        <Script\n          src="${API_BASE_URL}/sdk.js"\n          data-site-id="${siteTrackingId}"\n          strategy="afterInteractive"\n        />\n      </head>\n      <body>{children}</body>\n    </html>\n  );\n}`,
                 customCode: `'use client';\n\nexport function PricingButton({ planName }: { planName: string }) {\n  const onSelectPlan = () => {\n    (window as any).WebPilot?.track('pricing_selected', {\n      plan: planName\n    });\n  };\n\n  return <button onClick={onSelectPlan}>Select {planName}</button>;\n}`,
               },
               {
@@ -1269,7 +1271,7 @@ export const AnalyticsPage: React.FC = () => {
                   'For Vue CLI / Vite: Add script tag to index.html inside <head>.',
                   'Trigger telemetry in Vue methods or <script setup>.',
                 ],
-                code: `// nuxt.config.ts\nexport default defineNuxtConfig({\n  app: {\n    head: {\n      script: [\n        {\n          src: 'http://localhost:5000/sdk.js',\n          'data-site-id': '${siteTrackingId}',\n          async: true,\n        }\n      ]\n    }\n  }\n});`,
+                code: `// nuxt.config.ts\nexport default defineNuxtConfig({\n  app: {\n    head: {\n      script: [\n        {\n          src: '${API_BASE_URL}/sdk.js',\n          'data-site-id': '${siteTrackingId}',\n          async: true,\n        }\n      ]\n    }\n  }\n});`,
                 customCode: `<script setup>\nconst onBookAppointment = () => {\n  window.WebPilot?.track('appointment_booked', {\n    doctor: 'Dr. Sharma',\n    specialization: 'Ayurveda'\n  });\n};\n</script>`,
               },
               {
@@ -1284,7 +1286,7 @@ export const AnalyticsPage: React.FC = () => {
                   'Navigate to Code Snippets > Header & Footer.',
                   'Paste the embed script below into the "Header" box and click Save.',
                 ],
-                code: `<!-- Paste in WordPress Header (header.php) before </head>: -->\n<script\n  async\n  src="http://localhost:5000/sdk.js"\n  data-site-id="${siteTrackingId}">\n</script>`,
+                code: `<!-- Paste in WordPress Header (header.php) before </head>: -->\n<script\n  async\n  src="${API_BASE_URL}/sdk.js"\n  data-site-id="${siteTrackingId}">\n</script>`,
                 customCode: `// In WooCommerce functions.php (track purchase on order completed):\nadd_action('woocommerce_thankyou', function($order_id) {\n    echo "<script>window.WebPilot && WebPilot.track('purchase', { order_id: '" . $order_id . "' });</script>";\n});`,
               },
               {
@@ -1300,7 +1302,7 @@ export const AnalyticsPage: React.FC = () => {
                   'Scroll down and paste the script snippet right before the </head> tag.',
                   'Click "Save". WebPilot will immediately start tracking store traffic.',
                 ],
-                code: `<!-- Paste inside layout/theme.liquid right before </head> -->\n<script\n  async\n  src="http://localhost:5000/sdk.js"\n  data-site-id="${siteTrackingId}">\n</script>`,
+                code: `<!-- Paste inside layout/theme.liquid right before </head> -->\n<script\n  async\n  src="${API_BASE_URL}/sdk.js"\n  data-site-id="${siteTrackingId}">\n</script>`,
                 customCode: `<!-- Track Add To Cart in product page: -->\n<script>\n  document.querySelector('.add-to-cart-btn')?.addEventListener('click', function() {\n    window.WebPilot && WebPilot.track('add_to_cart', {\n      product_id: '{{ product.id }}',\n      title: '{{ product.title | escape }}'\n    });\n  });\n</script>`,
               },
               {
@@ -1315,7 +1317,7 @@ export const AnalyticsPage: React.FC = () => {
                   'Call trackMobileEvent("screen_view", { screen: "Home" }) on navigation change.',
                   'Build your Android APK: npx eas build -p android --profile preview.',
                 ],
-                code: `// src/services/analytics.ts\nimport { Platform } from 'react-native';\n\nconst WEBPILOT_SITE_ID = '${siteTrackingId}';\nconst ENDPOINT = 'http://localhost:5000/api/v1/tracking/collect';\n\nexport async function trackMobileEvent(eventName: string, properties: Record<string, any> = {}) {\n  try {\n    await fetch(ENDPOINT, {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify({\n        eventId: 'apk_' + Math.random().toString(36).substring(2, 10),\n        siteId: WEBPILOT_SITE_ID,\n        visitorId: 'mobile_user_' + Platform.OS,\n        sessionId: 'session_' + Date.now(),\n        eventName: eventName,\n        eventProperties: properties,\n        pageUrl: 'app://' + Platform.OS + '/' + eventName,\n        pageTitle: 'Mobile Screen: ' + eventName,\n        timestamp: new Date().toISOString(),\n        deviceType: 'mobile',\n        os: Platform.OS === 'android' ? 'Android' : 'iOS',\n      }),\n    });\n  } catch (err) {\n    console.warn('WebPilot telemetry error:', err);\n  }\n}`,
+                code: `// src/services/analytics.ts\nimport { Platform } from 'react-native';\n\nconst WEBPILOT_SITE_ID = '${siteTrackingId}';\nconst ENDPOINT = '${API_BASE_URL}/api/v1/tracking/collect';\n\nexport async function trackMobileEvent(eventName: string, properties: Record<string, any> = {}) {\n  try {\n    await fetch(ENDPOINT, {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify({\n        eventId: 'apk_' + Math.random().toString(36).substring(2, 10),\n        siteId: WEBPILOT_SITE_ID,\n        visitorId: 'mobile_user_' + Platform.OS,\n        sessionId: 'session_' + Date.now(),\n        eventName: eventName,\n        eventProperties: properties,\n        pageUrl: 'app://' + Platform.OS + '/' + eventName,\n        pageTitle: 'Mobile Screen: ' + eventName,\n        timestamp: new Date().toISOString(),\n        deviceType: 'mobile',\n        os: Platform.OS === 'android' ? 'Android' : 'iOS',\n      }),\n    });\n  } catch (err) {\n    console.warn('WebPilot telemetry error:', err);\n  }\n}`,
                 customCode: `// Inside your React Native Screen:\nimport { trackMobileEvent } from './services/analytics';\n\nexport function OrderScreen() {\n  const handlePlaceOrder = () => {\n    trackMobileEvent('purchase', { order_id: 'ORD-554', amount: 1499 });\n  };\n  return <Button title="Place Order" onPress={handlePlaceOrder} />;\n}`,
               },
               {
@@ -1330,7 +1332,7 @@ export const AnalyticsPage: React.FC = () => {
                   'Call WebPilotTracker.track("page_view", { "screen": "Dashboard" }) on screen load.',
                   'Build release APK: flutter build apk --release.',
                 ],
-                code: `// lib/services/webpilot_tracker.dart\nimport 'dart:convert';\nimport 'package:http/http.dart' as http;\nimport 'dart:io' show Platform;\n\nclass WebPilotTracker {\n  static const String siteId = '${siteTrackingId}';\n  static const String endpoint = 'http://localhost:5000/api/v1/tracking/collect';\n\n  static Future<void> track(String eventName, [Map<String, dynamic>? properties]) async {\n    try {\n      final body = jsonEncode({\n        'eventId': 'flutter_\${DateTime.now().millisecondsSinceEpoch}',\n        'siteId': siteId,\n        'visitorId': 'flutter_\${Platform.operatingSystem}',\n        'sessionId': 'session_\${DateTime.now().day}',\n        'eventName': eventName,\n        'eventProperties': properties ?? {},\n        'pageUrl': 'app://\${Platform.operatingSystem}/$eventName',\n        'pageTitle': 'Flutter: $eventName',\n        'timestamp': DateTime.now().toUtc().toIso8601String(),\n        'deviceType': 'mobile',\n        'os': Platform.isAndroid ? 'Android' : 'iOS',\n      });\n\n      await http.post(\n        Uri.parse(endpoint),\n        headers: {'Content-Type': 'application/json'},\n        body: body,\n      );\n    } catch (e) {\n      print('WebPilot telemetry error: $e');\n    }\n  }\n}`,
+                code: `// lib/services/webpilot_tracker.dart\nimport 'dart:convert';\nimport 'package:http/http.dart' as http;\nimport 'dart:io' show Platform;\n\nclass WebPilotTracker {\n  static const String siteId = '${siteTrackingId}';\n  static const String endpoint = '${API_BASE_URL}/api/v1/tracking/collect';\n\n  static Future<void> track(String eventName, [Map<String, dynamic>? properties]) async {\n    try {\n      final body = jsonEncode({\n        'eventId': 'flutter_\${DateTime.now().millisecondsSinceEpoch}',\n        'siteId': siteId,\n        'visitorId': 'flutter_\${Platform.operatingSystem}',\n        'sessionId': 'session_\${DateTime.now().day}',\n        'eventName': eventName,\n        'eventProperties': properties ?? {},\n        'pageUrl': 'app://\${Platform.operatingSystem}/$eventName',\n        'pageTitle': 'Flutter: $eventName',\n        'timestamp': DateTime.now().toUtc().toIso8601String(),\n        'deviceType': 'mobile',\n        'os': Platform.isAndroid ? 'Android' : 'iOS',\n      });\n\n      await http.post(\n        Uri.parse(endpoint),\n        headers: {'Content-Type': 'application/json'},\n        body: body,\n      );\n    } catch (e) {\n      print('WebPilot telemetry error: $e');\n    }\n  }\n}`,
                 customCode: `// In any Flutter Widget:\nElevatedButton(\n  onPressed: () {\n    WebPilotTracker.track('appointment_booked', {\n      'doctor': 'Dr. Deshmukh',\n      'fee': 1200\n    });\n  },\n  child: Text('Book Appointment'),\n);`,
               },
               {
@@ -1345,7 +1347,7 @@ export const AnalyticsPage: React.FC = () => {
                   'Call WebPilotAnalytics.track("app_opened") in MainActivity onCreate().',
                   'Compile and build APK: ./gradlew assembleRelease.',
                 ],
-                code: `// WebPilotAnalytics.kt\nimport okhttp3.MediaType.Companion.toMediaType\nimport okhttp3.OkHttpClient\nimport okhttp3.Request\nimport okhttp3.RequestBody.Companion.toRequestBody\nimport org.json.JSONObject\n\nobject WebPilotAnalytics {\n    private const val SITE_ID = "${siteTrackingId}"\n    private const val ENDPOINT = "http://localhost:5000/api/v1/tracking/collect"\n    private val client = OkHttpClient()\n\n    fun track(eventName: String, props: Map<String, Any> = emptyMap()) {\n        val json = JSONObject().apply {\n            put("eventId", "kt_" + System.currentTimeMillis())\n            put("siteId", SITE_ID)\n            put("visitorId", "android_device")\n            put("sessionId", "session_" + System.currentTimeMillis())\n            put("eventName", eventName)\n            put("pageUrl", "app://android/$eventName")\n            put("timestamp", java.time.Instant.now().toString())\n            put("deviceType", "mobile")\n            put("os", "Android")\n            put("eventProperties", JSONObject(props))\n        }\n\n        val body = json.toString().toRequestBody("application/json".toMediaType())\n        val req = Request.Builder().url(ENDPOINT).post(body).build()\n        client.newCall(req).enqueue(object : okhttp3.Callback {\n            override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {}\n            override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) { response.close() }\n        })\n    }\n}`,
+                code: `// WebPilotAnalytics.kt\nimport okhttp3.MediaType.Companion.toMediaType\nimport okhttp3.OkHttpClient\nimport okhttp3.Request\nimport okhttp3.RequestBody.Companion.toRequestBody\nimport org.json.JSONObject\n\nobject WebPilotAnalytics {\n    private const val SITE_ID = "${siteTrackingId}"\n    private const val ENDPOINT = "${API_BASE_URL}/api/v1/tracking/collect"\n    private val client = OkHttpClient()\n\n    fun track(eventName: String, props: Map<String, Any> = emptyMap()) {\n        val json = JSONObject().apply {\n            put("eventId", "kt_" + System.currentTimeMillis())\n            put("siteId", SITE_ID)\n            put("visitorId", "android_device")\n            put("sessionId", "session_" + System.currentTimeMillis())\n            put("eventName", eventName)\n            put("pageUrl", "app://android/$eventName")\n            put("timestamp", java.time.Instant.now().toString())\n            put("deviceType", "mobile")\n            put("os", "Android")\n            put("eventProperties", JSONObject(props))\n        }\n\n        val body = json.toString().toRequestBody("application/json".toMediaType())\n        val req = Request.Builder().url(ENDPOINT).post(body).build()\n        client.newCall(req).enqueue(object : okhttp3.Callback {\n            override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {}\n            override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) { response.close() }\n        })\n    }\n}`,
                 customCode: `// Inside any Activity / Fragment:\nfindViewById<Button>(R.id.btn_enquiry).setOnClickListener {\n    WebPilotAnalytics.track("form_enquiry", mapOf("subject" to "Consultation"))\n}`,
               },
               {
@@ -1359,7 +1361,7 @@ export const AnalyticsPage: React.FC = () => {
                   'Paste the WebPilot script tag inside <head>.',
                   'When built into an APK, the WebView automatically executes and transmits telemetry.',
                 ],
-                code: `<!-- Paste in www/index.html <head> -->\n<script\n  async\n  src="http://localhost:5000/sdk.js"\n  data-site-id="${siteTrackingId}">\n</script>`,
+                code: `<!-- Paste in www/index.html <head> -->\n<script\n  async\n  src="${API_BASE_URL}/sdk.js"\n  data-site-id="${siteTrackingId}">\n</script>`,
                 customCode: `<button onclick="WebPilot.track('in_app_click', { action: 'contact_support' })">\n  Support\n</button>`,
               },
             ];

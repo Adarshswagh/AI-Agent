@@ -113,7 +113,15 @@ if (typeof window !== 'undefined') {
   const currentScript = document.currentScript as HTMLScriptElement | null;
   if (currentScript) {
     const siteId = currentScript.getAttribute('data-site-id');
-    const endpoint = currentScript.getAttribute('data-endpoint') || undefined;
+    let inferredEndpoint: string | undefined;
+    if (currentScript.src) {
+      try {
+        inferredEndpoint = new URL(currentScript.src).origin;
+      } catch {
+        inferredEndpoint = undefined;
+      }
+    }
+    const endpoint = currentScript.getAttribute('data-endpoint') || inferredEndpoint;
     const debug = currentScript.hasAttribute('data-debug');
 
     if (siteId) {
