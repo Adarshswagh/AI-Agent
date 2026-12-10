@@ -268,3 +268,21 @@ Endpoints:
 - **Fail-Safe Startup**: Services check connections gracefully; if database or Redis instances are temporarily unreachable, descriptive warnings are issued rather than unhandled crashes.
 - **Graceful Shutdown**: Node.js and FastAPI services register process listeners (`SIGINT`, `SIGTERM`) to cleanly disconnect active database pools and Redis sockets.
 
+
+
+code live :
+cd /var/www/webpilot-ai
+git pull origin main
+
+# 1. Frontend Build (नवीन स्वच्छ व Responsive UI साठी)
+cd /var/www/webpilot-ai/frontend
+npm install
+npm run build
+chmod -R 755 /var/www/webpilot-ai/frontend/dist
+
+# 2. Backend Build व Restart (अपडेटेड SDK साठी)
+cd /var/www/webpilot-ai/backend
+npm install
+npx prisma generate
+npm run build
+pm2 restart webpilot-backend
