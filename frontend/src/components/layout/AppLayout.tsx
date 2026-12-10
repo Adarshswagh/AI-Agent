@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   Compass,
@@ -8,6 +8,7 @@ import {
   Settings,
   LogOut,
   ChevronDown,
+  ChevronRight,
   Menu,
   X,
   Building2,
@@ -15,8 +16,15 @@ import {
   ShieldCheck,
   BarChart3,
   Sparkles,
+  Briefcase,
+  Activity,
+  Lightbulb,
+  Sliders,
+  LineChart,
   Sun,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useThemeStore } from '../../store/useThemeStore';
@@ -28,9 +36,36 @@ export const AppLayout: React.FC = () => {
     useAuthStore();
   const { theme, toggleTheme } = useThemeStore();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [aiMenuOpen, setAiMenuOpen] = useState(true);
   const [orgDropdownOpen, setOrgDropdownOpen] = useState(false);
+  const desktopOrgRef = useRef<HTMLDivElement>(null);
+  const mobileOrgRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      const target = event.target as Node;
+      const inDesktop = desktopOrgRef.current?.contains(target);
+      const inMobile = mobileOrgRef.current?.contains(target);
+      if (!inDesktop && !inMobile) {
+        setOrgDropdownOpen(false);
+      }
+    };
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOrgDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, []);
 
   useEffect(() => {
     checkAuth().then((authenticated) => {
@@ -42,6 +77,9 @@ export const AppLayout: React.FC = () => {
 
   useEffect(() => {
     setMobileOpen(false);
+    if (location.pathname.startsWith('/ai')) {
+      setAiMenuOpen(true);
+    }
   }, [location.pathname]);
 
   if (isLoading) {
@@ -55,28 +93,56 @@ export const AppLayout: React.FC = () => {
     );
   }
 
-  const navItems = [
+  const coreNav = [
     { label: 'Overview', path: '/dashboard', icon: LayoutDashboard },
     { label: 'Analytics', path: '/analytics', icon: BarChart3 },
-    { label: 'AI Intelligence', path: '/ai', icon: Sparkles },
+  ];
+
+  const aiSubNav = [
+    { label: 'AI Overview', path: '/ai', icon: Sparkles, end: true },
+    { label: 'Business Context', path: '/ai/business-understanding', icon: Briefcase },
+    { label: 'Behaviour Analysis', path: '/ai/behaviour', icon: Activity },
+    { label: 'Recommendations', path: '/ai/recommendations', icon: Lightbulb },
+    { label: 'Personalization', path: '/ai/personalization', icon: Sliders },
+    { label: 'Business Insights', path: '/ai/insights', icon: LineChart },
+  ];
+
+  const manageNav = [
     { label: 'Websites', path: '/websites', icon: Globe },
     { label: 'Add Website', path: '/websites/new', icon: PlusCircle },
     { label: 'Settings', path: '/settings', icon: Settings },
   ];
 
-  const renderOrgSwitcher = (fullWidth = false) => (
-    <div className={cn('relative', fullWidth && 'w-full')}>
+  const isAiRoute = location.pathname.startsWith('/ai');
+
+  const getPageBreadcrumb = () => {
+    const p = location.pathname;
+    if (p === '/dashboard') return 'Overview';
+    if (p === '/analytics') return 'Analytics';
+    if (p === '/ai') return 'AI Intelligence / Overview';
+    if (p === '/ai/business-understanding') return 'AI Intelligence / Business Context';
+    if (p === '/ai/behaviour') return 'AI Intelligence / Behaviour Analysis';
+    if (p === '/ai/recommendations') return 'AI Intelligence / Recommendations';
+    if (p === '/ai/personalization') return 'AI Intelligence / Personalization';
+    if (p === '/ai/insights') return 'AI Intelligence / Business Insights';
+    if (p === '/websites') return 'Websites';
+    if (p === '/websites/new' || p === '/onboarding') return 'Add Website';
+    if (p.startsWith('/websites/')) return 'Website Details';
+    if (p === '/settings') return 'Workspace Settings';
+    if (p === '/admin') return 'Platform Admin';
+    return 'Workspace';
+  };
+
+  const renderOrgSwitcher = (refObj: React.RefObject<HTMLDivElement>, alignRight = false) => (
+    <div ref={refObj} className="relative">
       <button
         type="button"
-        onClick={() => setOrgDropdownOpen(!orgDropdownOpen)}
-        className={cn(
-          'flex items-center justify-between gap-2 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer',
-          fullWidth && 'w-full'
-        )}
+        onClick={() => setOrgDropdownOpen((prev) => !prev)}
+        className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer shadow-2xs"
       >
         <div className="flex items-center gap-2 min-w-0">
-          <Building2 className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400 shrink-0" />
-          <span className="max-w-[110px] sm:max-w-[180px] truncate">
+          <Building2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+          <span className="max-w-[120px] sm:max-w-[190px] truncate font-medium">
             {organization?.name || 'Workspace'}
           </span>
         </div>
@@ -89,120 +155,287 @@ export const AppLayout: React.FC = () => {
       </button>
 
       {orgDropdownOpen && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setOrgDropdownOpen(false)} />
-          <div className="absolute left-0 mt-1.5 w-60 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1.5 shadow-lg z-50 text-left">
-            <p className="px-2 py-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              Switch workspace
-            </p>
-            <div className="space-y-0.5 mt-0.5 max-h-48 overflow-y-auto">
-              {organizations.map((org) => (
-                <button
-                  key={org.id}
-                  onClick={() => {
-                    setActiveOrganization(org.id);
-                    setOrgDropdownOpen(false);
-                    window.location.reload();
-                  }}
-                  className={cn(
-                    'flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer',
-                    org.id === organization?.id
-                      ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-white'
-                  )}
-                >
-                  <span className="truncate">{org.name}</span>
-                  {org.id === organization?.id && <Check className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />}
-                </button>
-              ))}
-            </div>
+        <div
+          className={cn(
+            'absolute mt-1.5 w-64 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1.5 shadow-xl z-50 text-left',
+            alignRight ? 'right-0' : 'left-0'
+          )}
+        >
+          <p className="px-2.5 py-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+            Switch workspace
+          </p>
+          <div className="space-y-0.5 mt-0.5 max-h-48 overflow-y-auto">
+            {organizations.map((org) => (
+              <button
+                key={org.id}
+                onClick={() => {
+                  setActiveOrganization(org.id);
+                  setOrgDropdownOpen(false);
+                  window.location.reload();
+                }}
+                className={cn(
+                  'flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                  org.id === organization?.id
+                    ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300'
+                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-white'
+                )}
+              >
+                <span className="truncate">{org.name}</span>
+                {org.id === organization?.id && (
+                  <Check className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                )}
+              </button>
+            ))}
           </div>
-        </>
+        </div>
       )}
+    </div>
+  );
+
+  const renderSidebarNav = (isCollapsed: boolean) => (
+    <div className="space-y-5">
+      {/* Core Section */}
+      <div className="space-y-1">
+        {!isCollapsed && (
+          <p className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-1.5">
+            Core
+          </p>
+        )}
+        {coreNav.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              title={isCollapsed ? item.label : undefined}
+              className={({ isActive }) =>
+                cn(
+                  'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-all',
+                  isCollapsed && 'justify-center px-2',
+                  isActive
+                    ? 'bg-zinc-900 dark:bg-blue-600 text-white shadow-2xs'
+                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-100'
+                )
+              }
+            >
+              <Icon className="h-4 w-4 shrink-0" />
+              {!isCollapsed && <span className="truncate">{item.label}</span>}
+            </NavLink>
+          );
+        })}
+      </div>
+
+      {/* AI Intelligence Section with Expandable Submenu */}
+      <div className="space-y-1">
+        {!isCollapsed && (
+          <p className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-1.5">
+            Intelligence
+          </p>
+        )}
+
+        {isCollapsed ? (
+          <NavLink
+            to="/ai"
+            title="AI Intelligence"
+            className={cn(
+              'flex items-center justify-center rounded-lg px-2 py-2 text-[13px] font-medium transition-all',
+              isAiRoute
+                ? 'bg-zinc-900 dark:bg-blue-600 text-white shadow-2xs'
+                : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-100'
+            )}
+          >
+            <Sparkles className="h-4 w-4 shrink-0" />
+          </NavLink>
+        ) : (
+          <div className="space-y-1">
+            <button
+              type="button"
+              onClick={() => setAiMenuOpen((prev) => !prev)}
+              className={cn(
+                'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors cursor-pointer',
+                isAiRoute
+                  ? 'bg-blue-50/90 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-500/20'
+                  : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+              )}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <Sparkles className={cn('h-4 w-4 shrink-0', isAiRoute ? 'text-blue-600 dark:text-blue-400' : '')} />
+                <span className="truncate">AI Intelligence</span>
+              </span>
+              {aiMenuOpen ? (
+                <ChevronDown className="h-3.5 w-3.5 opacity-60 shrink-0" />
+              ) : (
+                <ChevronRight className="h-3.5 w-3.5 opacity-60 shrink-0" />
+              )}
+            </button>
+
+            {aiMenuOpen && (
+              <div className="ml-3 pl-2.5 border-l border-zinc-200 dark:border-zinc-800 space-y-0.5 py-0.5">
+                {aiSubNav.map((sub) => {
+                  const SubIcon = sub.icon;
+                  return (
+                    <NavLink
+                      key={sub.path}
+                      to={sub.path}
+                      end={sub.end}
+                      className={({ isActive }) =>
+                        cn(
+                          'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
+                          isActive
+                            ? 'bg-zinc-900 dark:bg-zinc-800 text-white shadow-2xs'
+                            : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-200'
+                        )
+                      }
+                    >
+                      <SubIcon className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{sub.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Management Section */}
+      <div className="space-y-1">
+        {!isCollapsed && (
+          <p className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-1.5">
+            Management
+          </p>
+        )}
+        {manageNav.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              title={isCollapsed ? item.label : undefined}
+              className={({ isActive }) =>
+                cn(
+                  'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-all',
+                  isCollapsed && 'justify-center px-2',
+                  isActive
+                    ? 'bg-zinc-900 dark:bg-blue-600 text-white shadow-2xs'
+                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-100'
+                )
+              }
+            >
+              <Icon className="h-4 w-4 shrink-0" />
+              {!isCollapsed && <span className="truncate">{item.label}</span>}
+            </NavLink>
+          );
+        })}
+      </div>
     </div>
   );
 
   return (
     <div className="flex min-h-screen w-full bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 antialiased">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex w-60 flex-col justify-between border-r border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 shrink-0 sticky top-0 h-screen">
-        <div className="space-y-6">
-          {/* Logo Header */}
-          <Link to="/dashboard" className="flex items-center gap-2.5 px-2 py-1">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-900 dark:bg-blue-600 text-white shrink-0">
-              <Compass className="h-4 w-4" />
-            </div>
-            <div>
-              <span className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-white block leading-tight">
-                WebPilot
-              </span>
-              <span className="text-[11px] text-zinc-500 dark:text-zinc-400 block leading-tight">
-                Web Analytics
-              </span>
-            </div>
-          </Link>
+      <aside
+        className={cn(
+          'hidden lg:flex flex-col justify-between border-r border-zinc-200/90 dark:border-zinc-800/90 bg-white dark:bg-zinc-950 p-3.5 shrink-0 sticky top-0 h-screen transition-all duration-200',
+          sidebarCollapsed ? 'w-[72px]' : 'w-64'
+        )}
+      >
+        <div className="space-y-5 overflow-y-auto no-scrollbar pb-4">
+          {/* Logo Header & Collapse Button */}
+          <div className={cn('flex items-center gap-2 px-1 py-0.5', sidebarCollapsed ? 'justify-center' : 'justify-between')}>
+            <Link to="/dashboard" className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-900 dark:bg-blue-600 text-white shrink-0 shadow-2xs">
+                <Compass className="h-4 w-4" />
+              </div>
+              {!sidebarCollapsed && (
+                <div className="min-w-0 text-left">
+                  <span className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-white block leading-tight">
+                    WebPilot AI
+                  </span>
+                  <span className="text-[11px] text-zinc-500 dark:text-zinc-400 block leading-tight">
+                    Intelligence &amp; Analytics
+                  </span>
+                </div>
+              )}
+            </Link>
 
-          {/* Super Admin Link */}
+            {!sidebarCollapsed && (
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed(true)}
+                title="Collapse sidebar"
+                aria-label="Collapse sidebar"
+                className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer"
+              >
+                <PanelLeftClose className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          {sidebarCollapsed && (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed(false)}
+                title="Expand sidebar"
+                aria-label="Expand sidebar"
+                className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer"
+              >
+                <PanelLeftOpen className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
+          {/* Super Admin Shortcut */}
           {user?.isSuperAdmin && (
             <Link
               to="/admin"
+              title={sidebarCollapsed ? 'Platform Admin' : undefined}
               className={cn(
-                'flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium transition-colors border',
+                'flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors border',
+                sidebarCollapsed && 'justify-center px-2',
                 location.pathname === '/admin'
                   ? 'bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-500/30'
                   : 'bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800'
               )}
             >
               <ShieldCheck className="h-4 w-4 text-violet-600 dark:text-violet-400 shrink-0" />
-              <span>Platform Admin</span>
+              {!sidebarCollapsed && <span>Platform Admin</span>}
             </Link>
           )}
 
-          {/* Nav Links */}
-          <nav className="space-y-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.path}
-                  to={item.path}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors',
-                      isActive
-                        ? 'bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-white'
-                        : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/60 hover:text-zinc-900 dark:hover:text-zinc-200'
-                    )
-                  }
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
-                </NavLink>
-              );
-            })}
-          </nav>
+          {renderSidebarNav(sidebarCollapsed)}
         </div>
 
         {/* Bottom User Profile */}
-        <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800">
-          <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+        <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800">
+          <div
+            className={cn(
+              'flex items-center gap-2 p-2 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80',
+              sidebarCollapsed ? 'justify-center' : 'justify-between'
+            )}
+          >
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-semibold text-xs uppercase shrink-0">
+              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 dark:bg-zinc-800 text-white font-semibold text-xs uppercase shrink-0">
                 {user?.fullName?.charAt(0) || 'U'}
               </div>
-              <div className="min-w-0 text-left">
-                <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate">{user?.fullName}</p>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">{user?.email}</p>
-              </div>
+              {!sidebarCollapsed && (
+                <div className="min-w-0 text-left">
+                  <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate">{user?.fullName}</p>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">{user?.email}</p>
+                </div>
+              )}
             </div>
-            <button
-              onClick={() => logout().then(() => navigate('/login'))}
-              title="Sign out"
-              aria-label="Sign out"
-              className="p-1.5 text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-md transition-colors cursor-pointer shrink-0"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
+            {!sidebarCollapsed && (
+              <button
+                onClick={() => logout().then(() => navigate('/login'))}
+                title="Sign out"
+                aria-label="Sign out"
+                className="p-1.5 text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-md transition-colors cursor-pointer shrink-0"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
       </aside>
@@ -210,8 +443,8 @@ export const AppLayout: React.FC = () => {
       {/* Main Content Shell */}
       <div className="flex flex-1 flex-col min-w-0">
         {/* Top Header */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xs px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-zinc-200/90 dark:border-zinc-800/90 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xs px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
@@ -224,15 +457,28 @@ export const AppLayout: React.FC = () => {
               <div className="flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 dark:bg-blue-600 text-white">
                 <Compass className="h-4 w-4" />
               </div>
-              <span className="font-semibold text-sm text-zinc-900 dark:text-white hidden sm:inline">WebPilot</span>
+              <span className="font-semibold text-sm text-zinc-900 dark:text-white hidden sm:inline">WebPilot AI</span>
             </Link>
 
-            <div className="hidden sm:block">{renderOrgSwitcher()}</div>
+            <div className="hidden sm:block">{renderOrgSwitcher(desktopOrgRef, false)}</div>
+
+            <div className="hidden md:flex items-center gap-2 text-xs text-zinc-400 dark:text-zinc-500 pl-1 min-w-0">
+              <span>/</span>
+              <span className="font-medium text-zinc-700 dark:text-zinc-300 truncate">{getPageBreadcrumb()}</span>
+            </div>
           </div>
 
           {/* Right Header Controls */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="sm:hidden">{renderOrgSwitcher()}</div>
+            <div className="sm:hidden">{renderOrgSwitcher(mobileOrgRef, true)}</div>
+
+            <Link
+              to="/websites/new"
+              className="hidden md:inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-zinc-900 dark:bg-blue-600 text-white text-xs font-medium hover:opacity-90 transition-opacity"
+            >
+              <PlusCircle className="h-3.5 w-3.5" />
+              <span>Add Website</span>
+            </Link>
 
             {user?.isSuperAdmin && (
               <Link to="/admin" className="hidden sm:inline-flex">
@@ -244,7 +490,7 @@ export const AppLayout: React.FC = () => {
 
             <button
               onClick={toggleTheme}
-              className="flex items-center justify-center h-8 w-8 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+              className="flex items-center justify-center h-8 w-8 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
               aria-label="Toggle color theme"
             >
@@ -264,14 +510,14 @@ export const AppLayout: React.FC = () => {
               className="fixed inset-0 bg-zinc-950/60 backdrop-blur-xs"
               onClick={() => setMobileOpen(false)}
             />
-            <div className="relative w-72 max-w-[85vw] bg-white dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800 p-4 flex flex-col justify-between z-10 text-left">
+            <div className="relative w-72 max-w-[85vw] bg-white dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800 p-4 flex flex-col justify-between z-10 text-left overflow-y-auto">
               <div className="space-y-5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
                     <div className="flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 dark:bg-blue-600 text-white">
                       <Compass className="h-4 w-4" />
                     </div>
-                    <span className="font-semibold text-sm text-zinc-900 dark:text-white">WebPilot</span>
+                    <span className="font-semibold text-sm text-zinc-900 dark:text-white">WebPilot AI</span>
                   </div>
                   <button
                     onClick={() => setMobileOpen(false)}
@@ -285,38 +531,17 @@ export const AppLayout: React.FC = () => {
                 {user?.isSuperAdmin && (
                   <Link
                     to="/admin"
-                    className="flex items-center gap-2 px-3 py-2 rounded-md text-xs font-medium bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/30"
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/30"
                   >
                     <ShieldCheck className="h-4 w-4 text-violet-600 dark:text-violet-400" />
                     <span>Platform Admin</span>
                   </Link>
                 )}
 
-                <nav className="space-y-1">
-                  {navItems.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <NavLink
-                        key={item.path}
-                        to={item.path}
-                        className={({ isActive }) =>
-                          cn(
-                            'flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium transition-colors',
-                            isActive
-                              ? 'bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-white'
-                              : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/60 hover:text-zinc-900 dark:hover:text-zinc-200'
-                          )
-                        }
-                      >
-                        <Icon className="h-4 w-4" />
-                        <span>{item.label}</span>
-                      </NavLink>
-                    );
-                  })}
-                </nav>
+                {renderSidebarNav(false)}
               </div>
 
-              <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800 space-y-3">
+              <div className="pt-4 mt-4 border-t border-zinc-200 dark:border-zinc-800 space-y-3">
                 <div className="px-1">
                   <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate">{user?.fullName}</p>
                   <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">{user?.email}</p>

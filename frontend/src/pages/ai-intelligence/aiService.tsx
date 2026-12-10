@@ -89,16 +89,16 @@ export const AIHeaderNav: React.FC<{
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
-          <div className="h-9 w-9 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+          <div className="h-10 w-10 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200/70 dark:border-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
             <Sparkles className="h-4 w-4" />
           </div>
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
               {title}
             </h1>
-            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">{subtitle}</p>
+            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">{subtitle}</p>
           </div>
         </div>
 
@@ -108,7 +108,7 @@ export const AIHeaderNav: React.FC<{
               value={selectedWebsiteId || ''}
               onChange={(e) => onSelectWebsite(e.target.value)}
               disabled={websites.length === 0}
-              className="h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none w-full sm:w-auto sm:min-w-[200px] sm:max-w-[260px]"
+              className="h-9 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none w-full sm:w-auto sm:min-w-[220px] sm:max-w-[270px] shadow-2xs"
             >
               {websites.length === 0 ? (
                 <option value="">No websites registered</option>
@@ -125,7 +125,7 @@ export const AIHeaderNav: React.FC<{
         </div>
       </div>
 
-      <div className="flex items-center gap-1 border-b border-zinc-200 dark:border-zinc-800 pb-2 overflow-x-auto no-scrollbar text-xs">
+      <div className="flex items-center gap-1 rounded-xl border border-zinc-200/90 dark:border-zinc-800/90 bg-zinc-100/70 dark:bg-zinc-900/70 p-1 overflow-x-auto no-scrollbar text-xs">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = location.pathname === tab.path;
@@ -134,13 +134,13 @@ export const AIHeaderNav: React.FC<{
               key={tab.path}
               to={tab.path}
               className={cn(
-                'flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium transition-colors whitespace-nowrap shrink-0',
+                'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all whitespace-nowrap shrink-0',
                 active
-                  ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-white'
+                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-2xs border border-zinc-200/70 dark:border-zinc-700/70'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-zinc-800/50'
               )}
             >
-              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <Icon className={cn('h-3.5 w-3.5 shrink-0', active && 'text-blue-600 dark:text-blue-400')} />
               <span>{tab.label}</span>
             </Link>
           );

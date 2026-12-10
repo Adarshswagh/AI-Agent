@@ -467,7 +467,7 @@ export const AnalyticsPage: React.FC = () => {
       )}
 
       {/* Navigation Sub-Tabs */}
-      <div className="flex items-center gap-1 border-b border-zinc-200 dark:border-zinc-800 pb-2 overflow-x-auto no-scrollbar text-xs">
+      <div className="flex items-center gap-1 rounded-xl border border-zinc-200/90 dark:border-zinc-800/90 bg-zinc-100/70 dark:bg-zinc-900/70 p-1 overflow-x-auto no-scrollbar text-xs">
         {[
           { key: 'overview', label: 'Overview', icon: TrendingUp },
           { key: 'visitors', label: 'Visitors', icon: Users },
@@ -484,13 +484,13 @@ export const AnalyticsPage: React.FC = () => {
               key={tab.key}
               onClick={() => setActiveTab(tab.key as typeof activeTab)}
               className={cn(
-                'flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0',
+                'flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer whitespace-nowrap shrink-0',
                 isActive
-                  ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-white'
+                  ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-2xs border border-zinc-200/70 dark:border-zinc-700/70'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-zinc-800/50'
               )}
             >
-              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <Icon className={cn('h-3.5 w-3.5 shrink-0', isActive && 'text-blue-600 dark:text-blue-400')} />
               <span>{tab.label}</span>
             </button>
           );
