@@ -72,11 +72,13 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 initial={{ opacity: 0, y: 12, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
-                className={`pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-lg border shadow-lg ${borderColors[toast.type]}`}
+                className={`pointer-events-auto overflow-hidden flex items-start justify-between gap-3 px-4 py-3 rounded-lg border shadow-lg ${borderColors[toast.type]}`}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  {icons[toast.type]}
-                  <p className="text-xs sm:text-sm font-medium leading-snug break-words">{toast.message}</p>
+                <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                  <div className="mt-0.5 shrink-0">{icons[toast.type]}</div>
+                  <p className="text-xs sm:text-sm font-medium leading-snug break-words [overflow-wrap:anywhere] line-clamp-3">
+                    {toast.message}
+                  </p>
                 </div>
                 <button
                   onClick={() => removeToast(toast.id)}

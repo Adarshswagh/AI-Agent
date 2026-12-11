@@ -68,7 +68,7 @@ export class TemplateService {
 
   async listTemplates(
     organizationId: string,
-    filters?: { channel?: CommunicationChannel; category?: string; activeOnly?: boolean }
+    filters?: { channel?: CommunicationChannel; category?: string; activeOnly?: boolean; websiteId?: string }
   ) {
     return prisma.notificationTemplate.findMany({
       where: {
@@ -76,6 +76,9 @@ export class TemplateService {
         ...(filters?.channel ? { channel: filters.channel } : {}),
         ...(filters?.category ? { category: filters.category } : {}),
         ...(filters?.activeOnly ? { isActive: true } : {}),
+        ...(filters?.websiteId
+          ? { OR: [{ websiteId: filters.websiteId }, { websiteId: null }] }
+          : {}),
       },
       orderBy: [{ createdAt: 'desc' }],
     });

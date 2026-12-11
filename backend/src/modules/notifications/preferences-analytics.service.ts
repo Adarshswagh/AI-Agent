@@ -117,17 +117,25 @@ export class PreferencesAndAnalyticsService {
     });
   }
 
-  async getAnalytics(organizationId: string, days: number = 30) {
+  async getAnalytics(organizationId: string, days: number = 30, websiteId?: string) {
     const since = new Date();
     since.setDate(since.getDate() - days);
 
     const [logs, runs] = await Promise.all([
       prisma.notificationLog.findMany({
-        where: { organizationId, createdAt: { gte: since } },
+        where: {
+          organizationId,
+          createdAt: { gte: since },
+          ...(websiteId ? { websiteId } : {}),
+        },
         select: { channel: true, provider: true, status: true, retryCount: true },
       }),
       prisma.notificationAutomationRun.findMany({
-        where: { organizationId, startedAt: { gte: since } },
+        where: {
+          organizationId,
+          startedAt: { gte: since },
+          ...(websiteId ? { automation: { OR: [{ websiteId }, { websiteId: null }] } } : {}),
+        },
         select: { status: true },
       }),
     ]);

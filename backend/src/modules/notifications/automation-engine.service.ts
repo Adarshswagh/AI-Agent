@@ -12,9 +12,12 @@ export interface AutomationNode {
 }
 
 export class AutomationEngineService {
-  async listAutomations(organizationId: string) {
+  async listAutomations(organizationId: string, websiteId?: string) {
     return prisma.notificationAutomation.findMany({
-      where: { organizationId },
+      where: {
+        organizationId,
+        ...(websiteId ? { OR: [{ websiteId }, { websiteId: null }] } : {}),
+      },
       orderBy: { createdAt: 'desc' },
       include: {
         _count: { select: { runs: true, logs: true } },
@@ -117,11 +120,12 @@ export class AutomationEngineService {
     return { deleted: true, id: existing.id };
   }
 
-  async listRuns(organizationId: string, automationId?: string) {
+  async listRuns(organizationId: string, automationId?: string, websiteId?: string) {
     return prisma.notificationAutomationRun.findMany({
       where: {
         organizationId,
         ...(automationId ? { automationId } : {}),
+        ...(websiteId ? { automation: { OR: [{ websiteId }, { websiteId: null }] } } : {}),
       },
       orderBy: { startedAt: 'desc' },
       take: 50,

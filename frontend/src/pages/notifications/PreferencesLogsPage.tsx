@@ -6,8 +6,10 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../..
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { useToast } from '../../components/ui/Toast';
+import { useWebsiteStore } from '../../store/useWebsiteStore';
 
 export const PreferencesLogsPage: React.FC = () => {
+  const { selectedWebsiteId } = useWebsiteStore();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [preferences, setPreferences] = useState<any[]>([]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -24,6 +26,7 @@ export const PreferencesLogsPage: React.FC = () => {
       const params: Record<string, string> = {};
       if (channelFilter !== 'ALL') params.channel = channelFilter;
       if (statusFilter !== 'ALL') params.status = statusFilter;
+      if (selectedWebsiteId) params.websiteId = selectedWebsiteId;
 
       const [prefRes, logsRes] = await Promise.allSettled([
         notificationsApi.getPreferences(),
@@ -34,7 +37,7 @@ export const PreferencesLogsPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [channelFilter, statusFilter]);
+  }, [channelFilter, statusFilter, selectedWebsiteId]);
 
   useEffect(() => {
     loadData();

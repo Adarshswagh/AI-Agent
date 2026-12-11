@@ -9,8 +9,10 @@ import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
+import { useWebsiteStore } from '../../store/useWebsiteStore';
 
 export const LeadAssignmentPage: React.FC = () => {
+  const { selectedWebsiteId } = useWebsiteStore();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [leads, setLeads] = useState<any[]>([]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -49,7 +51,7 @@ export const LeadAssignmentPage: React.FC = () => {
     setLoading(true);
     try {
       const [lRes, mRes, rRes] = await Promise.allSettled([
-        notificationsApi.listLeads(),
+        notificationsApi.listLeads(selectedWebsiteId ? { websiteId: selectedWebsiteId } : undefined),
         notificationsApi.listTeamMembers(),
         notificationsApi.listAssignmentRules(),
       ]);
@@ -64,7 +66,7 @@ export const LeadAssignmentPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [ruleMemberId, selectedMemberId]);
+  }, [ruleMemberId, selectedMemberId, selectedWebsiteId]);
 
   useEffect(() => {
     loadData();
@@ -75,6 +77,7 @@ export const LeadAssignmentPage: React.FC = () => {
     setSavingLead(true);
     try {
       await notificationsApi.createLead({
+        ...(selectedWebsiteId ? { websiteId: selectedWebsiteId } : {}),
         customerName,
         email,
         phone,

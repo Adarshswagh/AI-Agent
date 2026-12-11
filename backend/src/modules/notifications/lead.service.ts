@@ -101,11 +101,12 @@ export class LeadService {
     return lead;
   }
 
-  async getUnassignedAlerts(organizationId: string) {
+  async getUnassignedAlerts(organizationId: string, websiteId?: string) {
     return prisma.lead.findMany({
       where: {
         organizationId,
         deletedAt: null,
+        ...(websiteId ? { websiteId } : {}),
         OR: [{ assignedToMemberId: null }, { followUpStatus: 'ESCALATED' }],
       },
       orderBy: { createdAt: 'asc' },

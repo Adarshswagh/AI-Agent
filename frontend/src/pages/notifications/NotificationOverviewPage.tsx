@@ -8,8 +8,10 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../..
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { useThemeStore } from '../../store/useThemeStore';
+import { useWebsiteStore } from '../../store/useWebsiteStore';
 
 export const NotificationOverviewPage: React.FC = () => {
+  const { selectedWebsiteId } = useWebsiteStore();
   const [days, setDays] = useState(30);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [analytics, setAnalytics] = useState<any>(null);
@@ -24,8 +26,8 @@ export const NotificationOverviewPage: React.FC = () => {
     setLoading(true);
     try {
       const [anRes, alRes, intRes] = await Promise.allSettled([
-        notificationsApi.getAnalytics(days),
-        notificationsApi.getUnassignedAlerts(),
+        notificationsApi.getAnalytics(days, selectedWebsiteId || undefined),
+        notificationsApi.getUnassignedAlerts(selectedWebsiteId || undefined),
         notificationsApi.getIntegrations(),
       ]);
       if (anRes.status === 'fulfilled') setAnalytics(anRes.value.data.data);
@@ -34,7 +36,7 @@ export const NotificationOverviewPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [days]);
+  }, [days, selectedWebsiteId]);
 
   useEffect(() => {
     loadOverview();

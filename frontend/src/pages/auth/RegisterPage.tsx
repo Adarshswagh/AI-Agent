@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, Lock, User, Building, ArrowRight } from 'lucide-react';
+import { Mail, Lock, User, Building, ArrowRight, AlertCircle, X } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
@@ -48,9 +48,12 @@ export const RegisterPage: React.FC = () => {
       navigate('/dashboard');
     } catch (err: unknown) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const msg = (err as any).response?.data?.error?.message || 'Registration failed. Please try again.';
-      setError(msg);
-      toast.error(msg);
+      const rawMsg = (err as any).response?.data?.error?.message || 'Registration failed. Please try again.';
+      const cleanMsg =
+        rawMsg.includes('Invalid `prisma.') || /[A-Za-z]:\\/.test(rawMsg)
+          ? 'Unable to create workspace right now due to a database sync issue. Please try again.'
+          : rawMsg;
+      setError(cleanMsg);
     } finally {
       setLoading(false);
     }
@@ -66,8 +69,22 @@ export const RegisterPage: React.FC = () => {
       </div>
 
       {error && (
-        <div className="rounded-md border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-3 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300">
-          {error}
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-2.5 rounded-lg border border-rose-200 dark:border-rose-500/30 bg-rose-50/90 dark:bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300"
+        >
+          <div className="flex items-start gap-2 min-w-0 flex-1">
+            <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+            <p className="font-medium leading-relaxed break-words [overflow-wrap:anywhere]">{error}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setError('')}
+            aria-label="Dismiss error"
+            className="rounded p-0.5 text-rose-400 hover:text-rose-700 dark:hover:text-rose-200 transition-colors cursor-pointer shrink-0"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
 

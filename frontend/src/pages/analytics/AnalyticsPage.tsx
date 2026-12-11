@@ -40,6 +40,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
 import { useThemeStore } from '../../store/useThemeStore';
+import { useWebsiteStore } from '../../store/useWebsiteStore';
 import { cn } from '../../utils';
 import { AskAiCopilotPanel } from './components/AskAiCopilotPanel';
 import { OverviewTab } from './components/OverviewTab';
@@ -75,12 +76,12 @@ export const AnalyticsPage: React.FC = () => {
   const [customEnd, setCustomEnd] = useState<string>('');
   const [deviceFilter, setDeviceFilter] = useState<string>('all');
   const [visitorTypeFilter, setVisitorTypeFilter] = useState<'all' | 'new' | 'returning'>('all');
-  const [selectedWebsiteId, setSelectedWebsiteId] = useState<string>('');
   const [lastUpdated, setLastUpdated] = useState<string>('');
 
+  // Global Persisted Website Context
+  const { websites, selectedWebsiteId, loadWebsites, isLoading: websitesLoading } = useWebsiteStore();
+
   // Data states
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [websites, setWebsites] = useState<any[]>([]);
   const [overview, setOverview] = useState<OverviewData | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [timeseries, setTimeseries] = useState<any[]>([]);
@@ -145,21 +146,18 @@ export const AnalyticsPage: React.FC = () => {
       : { backgroundColor: '#ffffff', borderColor: '#e4e4e7', borderRadius: '0.5rem', fontSize: '12px', color: '#18181b' };
 
   useEffect(() => {
-    apiClient
-      .get('/api/websites')
-      .then((res) => {
-        const sites = res.data.data || [];
-        setWebsites(sites);
-        if (sites.length > 0) {
-          setSelectedWebsiteId((prev) => prev || sites[0].id);
-        } else {
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        setLoading(false);
+    if (websites.length === 0 && !websitesLoading) {
+      loadWebsites().then((sites) => {
+        if (sites.length === 0) setLoading(false);
       });
-  }, []);
+    } else if (websites.length === 0 && !selectedWebsiteId) {
+      setLoading(false);
+    }
+  }, [websites.length, websitesLoading, loadWebsites, selectedWebsiteId]);
+
+  useEffect(() => {
+    setSelectedFunnelId('');
+  }, [selectedWebsiteId]);
 
   const loadAnalytics = useCallback(
     async (siteId?: string, currentRange?: string) => {
@@ -523,22 +521,12 @@ export const AnalyticsPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <select
-              value={selectedWebsiteId}
-              onChange={(e) => setSelectedWebsiteId(e.target.value)}
-              disabled={websites.length === 0}
-              className="h-9 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none w-full sm:w-auto sm:min-w-[220px] sm:max-w-[280px]"
-            >
-              {websites.length === 0 ? (
-                <option value="">No websites registered</option>
-              ) : (
-                websites.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name} ({w.domain})
-                  </option>
-                ))
-              )}
-            </select>
+            {activeWebsite && (
+              <Badge variant="outline" className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[11px] py-1 px-2.5">
+                <Globe className="h-3 w-3 text-blue-600" />
+                {activeWebsite.domain}
+              </Badge>
+            )}
 
             <Button variant="outline" size="sm" onClick={() => loadAnalytics()} isLoading={loading} aria-label="Refresh analytics" className="shrink-0">
               <RefreshCw className="h-3.5 w-3.5" />

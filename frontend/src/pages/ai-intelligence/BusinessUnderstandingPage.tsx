@@ -1,15 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Briefcase, Sparkles, Target, Layers, CheckCircle2 } from 'lucide-react';
-import { aiIntelligenceApi, AIHeaderNav, WebsiteOption } from './aiService';
-import apiClient from '../../services/api';
+import { aiIntelligenceApi, AIHeaderNav } from './aiService';
+import { useWebsiteStore } from '../../store/useWebsiteStore';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { useToast } from '../../components/ui/Toast';
 
 export const BusinessUnderstandingPage: React.FC = () => {
-  const [websites, setWebsites] = useState<WebsiteOption[]>([]);
-  const [selectedWebsiteId, setSelectedWebsiteId] = useState('');
+  const { websites, selectedWebsiteId, loadWebsites } = useWebsiteStore();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [context, setContext] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -18,13 +17,12 @@ export const BusinessUnderstandingPage: React.FC = () => {
   const toast = useToast();
 
   useEffect(() => {
-    apiClient.get('/api/websites').then((res) => {
-      const sites = res.data.data || [];
-      setWebsites(sites);
-      if (sites.length > 0) setSelectedWebsiteId(sites[0].id);
-      else setLoading(false);
-    });
-  }, []);
+    if (websites.length === 0) {
+      loadWebsites().then((sites) => {
+        if (sites.length === 0) setLoading(false);
+      });
+    }
+  }, [websites.length, loadWebsites]);
 
   const loadContext = useCallback(async () => {
     if (!selectedWebsiteId) return;
@@ -67,9 +65,6 @@ export const BusinessUnderstandingPage: React.FC = () => {
       <AIHeaderNav
         title="Business Understanding"
         subtitle="AI-synthesized domain understanding combining crawl output, business config, and dynamic fields."
-        websites={websites}
-        selectedWebsiteId={selectedWebsiteId}
-        onSelectWebsite={setSelectedWebsiteId}
         rightActions={
           <Button
             onClick={handleAnalyze}

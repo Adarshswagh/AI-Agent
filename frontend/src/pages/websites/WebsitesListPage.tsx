@@ -17,8 +17,10 @@ import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
+import { useWebsiteStore } from '../../store/useWebsiteStore';
 
 export const WebsitesListPage: React.FC = () => {
+  const { selectedWebsiteId, selectWebsite, loadWebsites: refreshGlobalWebsites } = useWebsiteStore();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [websites, setWebsites] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,6 +74,7 @@ export const WebsitesListPage: React.FC = () => {
       toast.success('Website deleted.');
       setDeleteId(null);
       loadWebsites();
+      refreshGlobalWebsites(undefined, true);
     } catch {
       toast.error('Failed to delete website.');
     } finally {
@@ -186,7 +189,12 @@ export const WebsitesListPage: React.FC = () => {
                   {websites.map((w) => (
                     <tr key={w.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
                       <td className="py-3 px-4">
-                        <span className="font-medium text-zinc-900 dark:text-white block">{w.name}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium text-zinc-900 dark:text-white">{w.name}</span>
+                          {w.id === selectedWebsiteId && (
+                            <Badge variant="info" size="sm">Active</Badge>
+                          )}
+                        </div>
                         <a
                           href={w.url}
                           target="_blank"
@@ -218,6 +226,18 @@ export const WebsitesListPage: React.FC = () => {
 
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          {w.id !== selectedWebsiteId && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                selectWebsite(w.id);
+                                toast.success(`Active website switched to ${w.domain}`);
+                              }}
+                            >
+                              Set Active
+                            </Button>
+                          )}
                           {(w.scanStatus === 'PENDING' || w.scanStatus === 'FAILED') && (
                             <Button
                               variant="outline"

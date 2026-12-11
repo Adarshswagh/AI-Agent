@@ -9,6 +9,7 @@ import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
+import { useWebsiteStore } from '../../store/useWebsiteStore';
 
 interface BuilderNode {
   id: string;
@@ -18,6 +19,7 @@ interface BuilderNode {
 }
 
 export const AutomationBuilderPage: React.FC = () => {
+  const { selectedWebsiteId } = useWebsiteStore();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [automations, setAutomations] = useState<any[]>([]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -68,15 +70,15 @@ export const AutomationBuilderPage: React.FC = () => {
     setLoading(true);
     try {
       const [aRes, rRes] = await Promise.allSettled([
-        notificationsApi.listAutomations(),
-        notificationsApi.listAutomationRuns(),
+        notificationsApi.listAutomations(selectedWebsiteId || undefined),
+        notificationsApi.listAutomationRuns(selectedWebsiteId || undefined),
       ]);
       if (aRes.status === 'fulfilled') setAutomations(aRes.value.data.data || []);
       if (rRes.status === 'fulfilled') setRuns(rRes.value.data.data || []);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [selectedWebsiteId]);
 
   useEffect(() => {
     loadData();
@@ -108,6 +110,7 @@ export const AutomationBuilderPage: React.FC = () => {
     try {
       const edges = nodes.slice(0, -1).map((n, idx) => ({ from: n.id, to: nodes[idx + 1].id }));
       await notificationsApi.createAutomation({
+        ...(selectedWebsiteId ? { websiteId: selectedWebsiteId } : {}),
         name,
         triggerType,
         nodesJson: nodes,

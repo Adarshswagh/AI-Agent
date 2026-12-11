@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Sliders, Sparkles, Plus, ShieldCheck, Check, X, Trash2 } from 'lucide-react';
-import { aiIntelligenceApi, AIHeaderNav, WebsiteOption } from './aiService';
-import apiClient from '../../services/api';
+import { aiIntelligenceApi, AIHeaderNav } from './aiService';
+import { useWebsiteStore } from '../../store/useWebsiteStore';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
@@ -12,8 +12,7 @@ import { Textarea } from '../../components/ui/Textarea';
 import { useToast } from '../../components/ui/Toast';
 
 export const PersonalizationPage: React.FC = () => {
-  const [websites, setWebsites] = useState<WebsiteOption[]>([]);
-  const [selectedWebsiteId, setSelectedWebsiteId] = useState('');
+  const { websites, selectedWebsiteId, loadWebsites } = useWebsiteStore();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [rules, setRules] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -32,13 +31,12 @@ export const PersonalizationPage: React.FC = () => {
   const toast = useToast();
 
   useEffect(() => {
-    apiClient.get('/api/websites').then((res) => {
-      const sites = res.data.data || [];
-      setWebsites(sites);
-      if (sites.length > 0) setSelectedWebsiteId(sites[0].id);
-      else setLoading(false);
-    });
-  }, []);
+    if (websites.length === 0) {
+      loadWebsites().then((sites) => {
+        if (sites.length === 0) setLoading(false);
+      });
+    }
+  }, [websites.length, loadWebsites]);
 
   const loadRules = useCallback(async () => {
     if (!selectedWebsiteId) return;
@@ -134,9 +132,6 @@ export const PersonalizationPage: React.FC = () => {
       <AIHeaderNav
         title="Dynamic Personalization"
         subtitle="Consent-respecting segment rules with mandatory business owner approval before live activation."
-        websites={websites}
-        selectedWebsiteId={selectedWebsiteId}
-        onSelectWebsite={setSelectedWebsiteId}
         rightActions={
           <div className="flex items-center gap-2">
             <Button

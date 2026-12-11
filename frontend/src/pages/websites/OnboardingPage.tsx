@@ -23,11 +23,13 @@ import { Textarea } from '../../components/ui/Textarea';
 import { Badge } from '../../components/ui/Badge';
 import { DynamicFormRenderer, DynamicField } from '../../components/common/DynamicFormRenderer';
 import { useToast } from '../../components/ui/Toast';
+import { useWebsiteStore } from '../../store/useWebsiteStore';
 
 export const OnboardingPage: React.FC = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const toast = useToast();
   const navigate = useNavigate();
+  const { loadWebsites: refreshGlobalWebsites, selectWebsite } = useWebsiteStore();
 
   // Step 1: Website Registration state
   const [url, setUrl] = useState('');
@@ -132,6 +134,8 @@ export const OnboardingPage: React.FC = () => {
 
       const newId = res.data.data.id;
       setWebsiteId(newId);
+      await refreshGlobalWebsites(undefined, true);
+      selectWebsite(newId);
 
       await apiClient.post(`/api/scanner/${newId}/scan`);
       setScanStatus('QUEUED');

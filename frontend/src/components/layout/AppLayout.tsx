@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useThemeStore } from '../../store/useThemeStore';
+import { useWebsiteStore } from '../../store/useWebsiteStore';
 import { cn } from '../../utils';
 import { Badge } from '../ui/Badge';
 
@@ -42,28 +43,38 @@ export const AppLayout: React.FC = () => {
   const { user, organization, organizations, logout, checkAuth, setActiveOrganization, isLoading } =
     useAuthStore();
   const { theme, toggleTheme } = useThemeStore();
+  const { websites, selectedWebsiteId, loadWebsites, selectWebsite, resetWebsites } = useWebsiteStore();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [aiMenuOpen, setAiMenuOpen] = useState(true);
   const [notifMenuOpen, setNotifMenuOpen] = useState(false);
   const [orgDropdownOpen, setOrgDropdownOpen] = useState(false);
+  const [siteDropdownOpen, setSiteDropdownOpen] = useState(false);
   const desktopOrgRef = useRef<HTMLDivElement>(null);
   const mobileOrgRef = useRef<HTMLDivElement>(null);
+  const desktopSiteRef = useRef<HTMLDivElement>(null);
+  const mobileSiteRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {
       const target = event.target as Node;
-      const inDesktop = desktopOrgRef.current?.contains(target);
-      const inMobile = mobileOrgRef.current?.contains(target);
-      if (!inDesktop && !inMobile) {
+      const inDesktopOrg = desktopOrgRef.current?.contains(target);
+      const inMobileOrg = mobileOrgRef.current?.contains(target);
+      if (!inDesktopOrg && !inMobileOrg) {
         setOrgDropdownOpen(false);
+      }
+      const inDesktopSite = desktopSiteRef.current?.contains(target);
+      const inMobileSite = mobileSiteRef.current?.contains(target);
+      if (!inDesktopSite && !inMobileSite) {
+        setSiteDropdownOpen(false);
       }
     };
     const handleEsc = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setOrgDropdownOpen(false);
+        setSiteDropdownOpen(false);
       }
     };
 
@@ -82,6 +93,12 @@ export const AppLayout: React.FC = () => {
       }
     });
   }, [checkAuth, navigate]);
+
+  useEffect(() => {
+    if (organization?.id) {
+      loadWebsites(organization.id, true);
+    }
+  }, [organization?.id, loadWebsites]);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -211,6 +228,66 @@ export const AppLayout: React.FC = () => {
               >
                 <span className="truncate">{org.name}</span>
                 {org.id === organization?.id && (
+                  <Check className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const activeWebsite = websites.find((w) => w.id === selectedWebsiteId) || websites[0];
+
+  const renderWebsiteSwitcher = (refObj: React.RefObject<HTMLDivElement>, alignRight = false) => (
+    <div ref={refObj} className="relative">
+      <button
+        type="button"
+        onClick={() => setSiteDropdownOpen((prev) => !prev)}
+        disabled={websites.length === 0}
+        className="flex items-center justify-between gap-2 rounded-lg border border-blue-200/80 dark:border-blue-500/30 bg-blue-50/50 dark:bg-blue-500/10 px-3 py-1.5 text-xs font-medium text-zinc-800 dark:text-zinc-100 hover:border-blue-300 dark:hover:border-blue-500/50 transition-colors cursor-pointer shadow-2xs disabled:opacity-60"
+        title="Active website across Analytics, AI & Notifications"
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <Globe className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+          <span className="max-w-[130px] sm:max-w-[200px] truncate font-medium">
+            {activeWebsite ? `${activeWebsite.name} (${activeWebsite.domain})` : 'No websites'}
+          </span>
+        </div>
+        <ChevronDown className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+      </button>
+
+      {siteDropdownOpen && websites.length > 0 && (
+        <div
+          className={cn(
+            'absolute mt-1.5 w-72 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1.5 shadow-xl z-50 text-left',
+            alignRight ? 'right-0' : 'left-0'
+          )}
+        >
+          <p className="px-2.5 py-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+            Active Website (Persists across dashboard)
+          </p>
+          <div className="space-y-0.5 mt-0.5 max-h-60 overflow-y-auto">
+            {websites.map((site) => (
+              <button
+                key={site.id}
+                onClick={() => {
+                  selectWebsite(site.id, organization?.id);
+                  setSiteDropdownOpen(false);
+                }}
+                className={cn(
+                  'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                  site.id === activeWebsite?.id
+                    ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300'
+                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-white'
+                )}
+              >
+                <div className="min-w-0 text-left">
+                  <span className="truncate block text-zinc-900 dark:text-zinc-100">{site.name}</span>
+                  <span className="truncate block text-[10px] font-mono text-zinc-500">{site.domain}</span>
+                </div>
+                {site.id === activeWebsite?.id && (
                   <Check className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                 )}
               </button>
@@ -530,7 +607,10 @@ export const AppLayout: React.FC = () => {
             </div>
             {!sidebarCollapsed && (
               <button
-                onClick={() => logout().then(() => navigate('/login'))}
+                onClick={() => {
+                  resetWebsites();
+                  logout().then(() => navigate('/login'));
+                }}
                 title="Sign out"
                 aria-label="Sign out"
                 className="p-1.5 text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-md transition-colors cursor-pointer shrink-0"
@@ -562,9 +642,12 @@ export const AppLayout: React.FC = () => {
               <span className="font-semibold text-sm text-zinc-900 dark:text-white hidden sm:inline">WebPilot AI</span>
             </Link>
 
-            <div className="hidden sm:block">{renderOrgSwitcher(desktopOrgRef, false)}</div>
+            <div className="hidden sm:flex items-center gap-2">
+              {renderOrgSwitcher(desktopOrgRef, false)}
+              {renderWebsiteSwitcher(desktopSiteRef, false)}
+            </div>
 
-            <div className="hidden md:flex items-center gap-2 text-xs text-zinc-400 dark:text-zinc-500 pl-1 min-w-0">
+            <div className="hidden xl:flex items-center gap-2 text-xs text-zinc-400 dark:text-zinc-500 pl-1 min-w-0">
               <span>/</span>
               <span className="font-medium text-zinc-700 dark:text-zinc-300 truncate">{getPageBreadcrumb()}</span>
             </div>
@@ -572,7 +655,10 @@ export const AppLayout: React.FC = () => {
 
           {/* Right Header Controls */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="sm:hidden">{renderOrgSwitcher(mobileOrgRef, true)}</div>
+            <div className="flex sm:hidden items-center gap-1.5">
+              {renderWebsiteSwitcher(mobileSiteRef, true)}
+              {renderOrgSwitcher(mobileOrgRef, true)}
+            </div>
 
             <Link
               to="/websites/new"
@@ -649,7 +735,10 @@ export const AppLayout: React.FC = () => {
                   <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">{user?.email}</p>
                 </div>
                 <button
-                  onClick={() => logout().then(() => navigate('/login'))}
+                  onClick={() => {
+                    resetWebsites();
+                    logout().then(() => navigate('/login'));
+                  }}
                   className="flex w-full items-center gap-2 text-rose-600 dark:text-rose-400 text-xs font-medium px-2 py-2 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-md cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" />

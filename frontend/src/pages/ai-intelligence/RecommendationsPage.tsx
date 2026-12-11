@@ -1,15 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Lightbulb, Sparkles, Check, XCircle, Clock } from 'lucide-react';
-import { aiIntelligenceApi, AIHeaderNav, WebsiteOption } from './aiService';
-import apiClient from '../../services/api';
+import { aiIntelligenceApi, AIHeaderNav } from './aiService';
+import { useWebsiteStore } from '../../store/useWebsiteStore';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { useToast } from '../../components/ui/Toast';
 
 export const RecommendationsPage: React.FC = () => {
-  const [websites, setWebsites] = useState<WebsiteOption[]>([]);
-  const [selectedWebsiteId, setSelectedWebsiteId] = useState('');
+  const { websites, selectedWebsiteId, loadWebsites } = useWebsiteStore();
   const [priorityFilter, setPriorityFilter] = useState('ALL');
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [recommendations, setRecommendations] = useState<any[]>([]);
@@ -19,13 +18,12 @@ export const RecommendationsPage: React.FC = () => {
   const toast = useToast();
 
   useEffect(() => {
-    apiClient.get('/api/websites').then((res) => {
-      const sites = res.data.data || [];
-      setWebsites(sites);
-      if (sites.length > 0) setSelectedWebsiteId(sites[0].id);
-      else setLoading(false);
-    });
-  }, []);
+    if (websites.length === 0) {
+      loadWebsites().then((sites) => {
+        if (sites.length === 0) setLoading(false);
+      });
+    }
+  }, [websites.length, loadWebsites]);
 
   const loadRecommendations = useCallback(async () => {
     if (!selectedWebsiteId) return;
@@ -75,9 +73,6 @@ export const RecommendationsPage: React.FC = () => {
       <AIHeaderNav
         title="Recommendations"
         subtitle="Actionable CRO, CTA, content & lead-generation improvements supported by actual site analytics."
-        websites={websites}
-        selectedWebsiteId={selectedWebsiteId}
-        onSelectWebsite={setSelectedWebsiteId}
         rightActions={
           <div className="flex items-center gap-2">
             <select

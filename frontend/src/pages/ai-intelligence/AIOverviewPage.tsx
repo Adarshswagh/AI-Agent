@@ -12,8 +12,8 @@ import {
   Save,
   RefreshCw,
 } from 'lucide-react';
-import { aiIntelligenceApi, AIHeaderNav, WebsiteOption } from './aiService';
-import apiClient from '../../services/api';
+import { aiIntelligenceApi, AIHeaderNav } from './aiService';
+import { useWebsiteStore } from '../../store/useWebsiteStore';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
@@ -22,8 +22,7 @@ import { Select } from '../../components/ui/Select';
 import { useToast } from '../../components/ui/Toast';
 
 export const AIOverviewPage: React.FC = () => {
-  const [websites, setWebsites] = useState<WebsiteOption[]>([]);
-  const [selectedWebsiteId, setSelectedWebsiteId] = useState<string>('');
+  const { websites, loadWebsites } = useWebsiteStore();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [usageData, setUsageData] = useState<any>(null);
   const [preferredProvider, setPreferredProvider] = useState('auto');
@@ -40,40 +39,27 @@ export const AIOverviewPage: React.FC = () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const [sitesRes, usageRes] = await Promise.allSettled([
-        apiClient.get('/api/websites'),
-        aiIntelligenceApi.getUsageOverview(),
-      ]);
-
-      if (sitesRes.status === 'fulfilled') {
-        const siteList = sitesRes.value.data.data || [];
-        setWebsites(siteList);
-        if (siteList.length > 0) {
-          setSelectedWebsiteId((prev) => prev || siteList[0].id);
-        }
+      if (websites.length === 0) {
+        await loadWebsites();
       }
-
-      if (usageRes.status === 'fulfilled') {
-        const data = usageRes.value.data.data;
-        setUsageData(data);
-        if (data?.settings) {
-          setPreferredProvider(data.settings.preferredProvider || 'auto');
-          setModelName(data.settings.modelName || 'gpt-4o-mini');
-          setDailyLimit(data.settings.dailyRequestLimit || 100);
-          setMonthlyTokenLimit(data.settings.monthlyTokenLimit || 1000000);
-        }
-      } else {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const err: any = usageRes.reason;
-        const msg =
-          err?.response?.data?.error?.message ||
-          'AI Intelligence API/DB needs sync (run `npx prisma db push && pm2 restart webpilot-backend` on server).';
-        setLoadError(msg);
+      const usageRes = await aiIntelligenceApi.getUsageOverview();
+      const data = usageRes.data.data;
+      setUsageData(data);
+      if (data?.settings) {
+        setPreferredProvider(data.settings.preferredProvider || 'auto');
+        setModelName(data.settings.modelName || 'gpt-4o-mini');
+        setDailyLimit(data.settings.dailyRequestLimit || 100);
+        setMonthlyTokenLimit(data.settings.monthlyTokenLimit || 1000000);
       }
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.error?.message ||
+        'AI Intelligence API/DB needs sync (run `npx prisma db push && pm2 restart webpilot-backend` on server).';
+      setLoadError(msg);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [websites.length, loadWebsites]);
 
   useEffect(() => {
     loadData();
@@ -140,9 +126,6 @@ export const AIOverviewPage: React.FC = () => {
       <AIHeaderNav
         title="AI Intelligence"
         subtitle="Centralized OpenAI / Ollama intelligence engine, token monitoring, and business optimization."
-        websites={websites}
-        selectedWebsiteId={selectedWebsiteId}
-        onSelectWebsite={setSelectedWebsiteId}
         rightActions={
           <Button variant="outline" size="sm" onClick={loadData} isLoading={loading}>
             <RefreshCw className="h-3.5 w-3.5" />

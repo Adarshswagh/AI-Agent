@@ -18,6 +18,7 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
 import { useToast } from '../../components/ui/Toast';
+import { useWebsiteStore } from '../../store/useWebsiteStore';
 
 interface DashboardStats {
   totalWebsites: number;
@@ -39,6 +40,8 @@ export const DashboardPage: React.FC = () => {
 
   const toast = useToast();
   const navigate = useNavigate();
+  const { websites: globalWebsites, selectedWebsiteId, selectWebsite } = useWebsiteStore();
+  const activeWebsite = globalWebsites.find((w) => w.id === selectedWebsiteId);
 
   const loadData = useCallback(async () => {
     try {
@@ -113,6 +116,41 @@ export const DashboardPage: React.FC = () => {
           </Button>
         </div>
       </div>
+
+      {/* Active Website Context Strip */}
+      {activeWebsite && (
+        <Card className="p-4 border-blue-200/80 dark:border-blue-500/20 bg-blue-50/40 dark:bg-blue-950/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-9 w-9 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+              <Globe className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-zinc-900 dark:text-white truncate">
+                  Active Website: {activeWebsite.name}
+                </span>
+                <Badge variant="info" size="sm" className="font-mono">
+                  {activeWebsite.domain}
+                </Badge>
+              </div>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Analytics, AI Intelligence, and Notification views stay locked to this website across reloads.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button variant="outline" size="sm" onClick={() => navigate('/analytics')}>
+              Analytics
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate('/ai')}>
+              AI Intelligence
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate(`/websites/${activeWebsite.id}`)}>
+              Details
+            </Button>
+          </div>
+        </Card>
+      )}
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -280,6 +318,20 @@ export const DashboardPage: React.FC = () => {
 
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          {w.id !== selectedWebsiteId ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                selectWebsite(w.id);
+                                toast.success(`Switched active website to ${w.domain}`);
+                              }}
+                            >
+                              Select
+                            </Button>
+                          ) : (
+                            <Badge variant="info" size="sm">Active</Badge>
+                          )}
                           {(w.scanStatus === 'PENDING' || w.scanStatus === 'FAILED') && (
                             <Button
                               variant="outline"

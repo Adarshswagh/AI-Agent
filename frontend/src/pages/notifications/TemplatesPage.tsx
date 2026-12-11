@@ -10,8 +10,10 @@ import { Select } from '../../components/ui/Select';
 import { Textarea } from '../../components/ui/Textarea';
 import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
+import { useWebsiteStore } from '../../store/useWebsiteStore';
 
 export const TemplatesPage: React.FC = () => {
+  const { selectedWebsiteId } = useWebsiteStore();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [templates, setTemplates] = useState<any[]>([]);
   const [channelFilter, setChannelFilter] = useState('ALL');
@@ -45,8 +47,11 @@ export const TemplatesPage: React.FC = () => {
   const loadTemplates = useCallback(async () => {
     setLoading(true);
     try {
+      const params: Record<string, string> = {};
+      if (channelFilter !== 'ALL') params.channel = channelFilter;
+      if (selectedWebsiteId) params.websiteId = selectedWebsiteId;
       const res = await notificationsApi.listTemplates(
-        channelFilter !== 'ALL' ? { channel: channelFilter } : undefined
+        Object.keys(params).length > 0 ? params : undefined
       );
       setTemplates(res.data.data || []);
     } catch {
@@ -54,7 +59,7 @@ export const TemplatesPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [channelFilter]);
+  }, [channelFilter, selectedWebsiteId]);
 
   useEffect(() => {
     loadTemplates();
@@ -65,6 +70,7 @@ export const TemplatesPage: React.FC = () => {
     setSaving(true);
     try {
       await notificationsApi.createTemplate({
+        ...(selectedWebsiteId ? { websiteId: selectedWebsiteId } : {}),
         name,
         channel,
         category,
@@ -93,6 +99,7 @@ export const TemplatesPage: React.FC = () => {
     setGeneratingAi(true);
     try {
       await notificationsApi.generateAITemplate({
+        ...(selectedWebsiteId ? { websiteId: selectedWebsiteId } : {}),
         prompt: aiPrompt,
         channel: aiChannel,
         language: aiLanguage,

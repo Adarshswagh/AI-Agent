@@ -7,9 +7,12 @@ import {
   Lightbulb,
   Sliders,
   LineChart,
+  Globe,
 } from 'lucide-react';
 import apiClient from '../../services/api';
 import { cn } from '../../utils';
+import { useWebsiteStore } from '../../store/useWebsiteStore';
+import { Badge } from '../../components/ui/Badge';
 
 export const aiIntelligenceApi = {
   getUsageOverview: () => apiClient.get('/api/ai-intelligence/usage'),
@@ -75,8 +78,10 @@ export const AIHeaderNav: React.FC<{
   selectedWebsiteId?: string;
   onSelectWebsite?: (id: string) => void;
   rightActions?: React.ReactNode;
-}> = ({ title, subtitle, websites, selectedWebsiteId, onSelectWebsite, rightActions }) => {
+}> = ({ title, subtitle, rightActions }) => {
   const location = useLocation();
+  const { websites, selectedWebsiteId } = useWebsiteStore();
+  const activeWebsite = websites.find((w) => w.id === selectedWebsiteId);
 
   const tabs = [
     { label: 'AI Overview', path: '/ai', icon: Sparkles },
@@ -103,23 +108,11 @@ export const AIHeaderNav: React.FC<{
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {websites && onSelectWebsite && (
-            <select
-              value={selectedWebsiteId || ''}
-              onChange={(e) => onSelectWebsite(e.target.value)}
-              disabled={websites.length === 0}
-              className="h-9 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 text-xs font-medium text-zinc-800 dark:text-zinc-200 focus:outline-none w-full sm:w-auto sm:min-w-[220px] sm:max-w-[270px] shadow-2xs"
-            >
-              {websites.length === 0 ? (
-                <option value="">No websites registered</option>
-              ) : (
-                websites.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name} ({w.domain})
-                  </option>
-                ))
-              )}
-            </select>
+          {activeWebsite && (
+            <Badge variant="outline" className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[11px] py-1 px-2.5">
+              <Globe className="h-3 w-3 text-blue-600" />
+              {activeWebsite.domain}
+            </Badge>
           )}
           {rightActions}
         </div>

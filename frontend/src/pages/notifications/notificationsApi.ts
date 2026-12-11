@@ -25,7 +25,10 @@ export const notificationsApi = {
   // Leads & Assignment Engine
   listLeads: (params?: Record<string, string>) => apiClient.get('/api/leads', { params }),
   getLeadDetails: (id: string) => apiClient.get(`/api/leads/${id}`),
-  getUnassignedAlerts: () => apiClient.get('/api/leads/alerts/unassigned'),
+  getUnassignedAlerts: (websiteId?: string) =>
+    apiClient.get('/api/leads/alerts/unassigned', {
+      params: websiteId ? { websiteId } : undefined,
+    }),
   createLead: (payload: Record<string, unknown>) => apiClient.post('/api/leads', payload),
   assignLead: (id: string, payload: Record<string, unknown>) =>
     apiClient.post(`/api/leads/${id}/assign`, payload),
@@ -62,7 +65,10 @@ export const notificationsApi = {
   listPushDevices: () => apiClient.get('/api/notifications/push/my'),
 
   // Automation Builder
-  listAutomations: () => apiClient.get('/api/notifications/automations'),
+  listAutomations: (websiteId?: string) =>
+    apiClient.get('/api/notifications/automations', {
+      params: websiteId ? { websiteId } : undefined,
+    }),
   createAutomation: (payload: Record<string, unknown>) =>
     apiClient.post('/api/notifications/automations', payload),
   updateAutomation: (id: string, payload: Record<string, unknown>) =>
@@ -70,13 +76,18 @@ export const notificationsApi = {
   duplicateAutomation: (id: string) =>
     apiClient.post(`/api/notifications/automations/${id}/duplicate`),
   deleteAutomation: (id: string) => apiClient.delete(`/api/notifications/automations/${id}`),
-  listAutomationRuns: () => apiClient.get('/api/notifications/automations/runs'),
+  listAutomationRuns: (websiteId?: string) =>
+    apiClient.get('/api/notifications/automations/runs', {
+      params: websiteId ? { websiteId } : undefined,
+    }),
 
   // Preferences, Logs & Analytics
   getPreferences: () => apiClient.get('/api/notifications/preferences'),
   updatePreference: (payload: Record<string, unknown>) =>
     apiClient.put('/api/notifications/preferences', payload),
   listLogs: (params?: Record<string, string>) => apiClient.get('/api/notifications/logs', { params }),
-  getAnalytics: (days: number = 30) =>
-    apiClient.get('/api/notifications/analytics', { params: { days } }),
+  getAnalytics: (days: number = 30, websiteId?: string) =>
+    apiClient.get('/api/notifications/analytics', {
+      params: { days, ...(websiteId ? { websiteId } : {}) },
+    }),
 };

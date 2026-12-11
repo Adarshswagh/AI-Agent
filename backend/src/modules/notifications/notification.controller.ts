@@ -151,7 +151,10 @@ export class NotificationController {
 
   async getUnassignedAlerts(req: Request, res: Response, next: NextFunction) {
     try {
-      const data = await leadService.getUnassignedAlerts(req.tenant!.id);
+      const data = await leadService.getUnassignedAlerts(
+        req.tenant!.id,
+        (req.query.websiteId as string) || undefined
+      );
       res.status(200).json({ success: true, data });
     } catch (error) {
       next(error);
@@ -224,6 +227,7 @@ export class NotificationController {
         channel: (req.query.channel as CommunicationChannel) || undefined,
         category: (req.query.category as string) || undefined,
         activeOnly: req.query.activeOnly === 'true',
+        websiteId: (req.query.websiteId as string) || undefined,
       });
       res.status(200).json({ success: true, data });
     } catch (error) {
@@ -365,7 +369,10 @@ export class NotificationController {
   // ---- 10. Automations ----
   async listAutomations(req: Request, res: Response, next: NextFunction) {
     try {
-      const data = await automationEngineService.listAutomations(req.tenant!.id);
+      const data = await automationEngineService.listAutomations(
+        req.tenant!.id,
+        (req.query.websiteId as string) || undefined
+      );
       res.status(200).json({ success: true, data });
     } catch (error) {
       next(error);
@@ -420,7 +427,8 @@ export class NotificationController {
     try {
       const data = await automationEngineService.listRuns(
         req.tenant!.id,
-        (req.query.automationId as string) || undefined
+        (req.query.automationId as string) || undefined,
+        (req.query.websiteId as string) || undefined
       );
       res.status(200).json({ success: true, data });
     } catch (error) {
@@ -468,7 +476,8 @@ export class NotificationController {
   async getAnalytics(req: Request, res: Response, next: NextFunction) {
     try {
       const days = req.query.days ? Number(req.query.days) : 30;
-      const data = await preferencesAndAnalyticsService.getAnalytics(req.tenant!.id, days);
+      const websiteId = (req.query.websiteId as string) || undefined;
+      const data = await preferencesAndAnalyticsService.getAnalytics(req.tenant!.id, days, websiteId);
       res.status(200).json({ success: true, data });
     } catch (error) {
       next(error);

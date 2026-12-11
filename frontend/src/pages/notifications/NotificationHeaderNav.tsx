@@ -8,8 +8,11 @@ import {
   UserCheck,
   Workflow,
   SlidersHorizontal,
+  Globe,
 } from 'lucide-react';
 import { cn } from '../../utils';
+import { useWebsiteStore } from '../../store/useWebsiteStore';
+import { Badge } from '../../components/ui/Badge';
 
 export const NotificationHeaderNav: React.FC<{
   title: string;
@@ -17,6 +20,8 @@ export const NotificationHeaderNav: React.FC<{
   rightActions?: React.ReactNode;
 }> = ({ title, subtitle, rightActions }) => {
   const location = useLocation();
+  const { websites, selectedWebsiteId } = useWebsiteStore();
+  const activeWebsite = websites.find((w) => w.id === selectedWebsiteId);
 
   const tabs = [
     { label: 'Overview & Analytics', path: '/notifications', icon: Bell },
@@ -43,7 +48,15 @@ export const NotificationHeaderNav: React.FC<{
           </div>
         </div>
 
-        {rightActions && <div className="flex flex-wrap items-center gap-2 shrink-0">{rightActions}</div>}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {activeWebsite && (
+            <Badge variant="outline" className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[11px] py-1 px-2.5">
+              <Globe className="h-3 w-3 text-blue-600" />
+              {activeWebsite.domain}
+            </Badge>
+          )}
+          {rightActions}
+        </div>
       </div>
 
       <div className="flex items-center gap-1 rounded-xl border border-zinc-200/90 dark:border-zinc-800/90 bg-zinc-100/70 dark:bg-zinc-900/70 p-1 overflow-x-auto no-scrollbar text-xs">
