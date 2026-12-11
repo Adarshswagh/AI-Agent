@@ -18,24 +18,20 @@ import {
   Users,
   FileText,
   Search,
-  ExternalLink,
   Clock,
   Eye,
-  ChevronRight,
   AlertCircle,
   Trash2,
-  Plus,
+  Megaphone,
+  ShieldAlert,
+  Download,
 } from 'lucide-react';
 import {
-  AreaChart,
-  Area,
   BarChart,
   Bar,
   XAxis,
-  YAxis,
   Tooltip,
   ResponsiveContainer,
-  CartesianGrid,
 } from 'recharts';
 import apiClient from '../../services/api';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
@@ -45,11 +41,35 @@ import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
 import { useThemeStore } from '../../store/useThemeStore';
 import { cn } from '../../utils';
+import { AskAiCopilotPanel } from './components/AskAiCopilotPanel';
+import { OverviewTab } from './components/OverviewTab';
+import { AcquisitionTab } from './components/AcquisitionTab';
+import { PagesAndUxTab } from './components/PagesAndUxTab';
+import { FunnelAndRetentionTab } from './components/FunnelAndRetentionTab';
+import { TechHealthAndAlertsTab } from './components/TechHealthAndAlertsTab';
+import {
+  formatDuration,
+  OverviewData,
+  HeatmapData,
+  CampaignRow,
+  GeoData,
+  LandingExitData,
+  BehaviourEngagementData,
+  CustomFunnelRecord,
+  CustomFunnelStep,
+  PathFlowEdge,
+  CohortRow,
+  TechHealthData,
+  AlertRuleRecord,
+  AlertLogRecord,
+} from './components/analyticsTypes';
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
 
 export const AnalyticsPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'overview' | 'visitors' | 'pages' | 'live' | 'funnel' | 'events' | 'sdk'>('overview');
+  const [activeTab, setActiveTab] = useState<
+    'overview' | 'acquisition' | 'visitors' | 'pages' | 'live' | 'funnel' | 'events' | 'health' | 'sdk'
+  >('overview');
   const [range, setRange] = useState<'today' | 'yesterday' | '7d' | '30d' | '90d' | 'custom'>('30d');
   const [customStart, setCustomStart] = useState<string>('');
   const [customEnd, setCustomEnd] = useState<string>('');
@@ -61,8 +81,7 @@ export const AnalyticsPage: React.FC = () => {
   // Data states
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [websites, setWebsites] = useState<any[]>([]);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [overview, setOverview] = useState<any>(null);
+  const [overview, setOverview] = useState<OverviewData | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [timeseries, setTimeseries] = useState<any[]>([]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -97,6 +116,20 @@ export const AnalyticsPage: React.FC = () => {
   const [pageSearch, setPageSearch] = useState<string>('');
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [sdkStatus, setSdkStatus] = useState<any>(null);
+
+  // Advanced Analytics states (Tiers 1, 2, 3)
+  const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
+  const [geo, setGeo] = useState<GeoData | null>(null);
+  const [landingExit, setLandingExit] = useState<LandingExitData | null>(null);
+  const [engagement, setEngagement] = useState<BehaviourEngagementData | null>(null);
+  const [heatmap, setHeatmap] = useState<HeatmapData | null>(null);
+  const [flows, setFlows] = useState<PathFlowEdge[]>([]);
+  const [cohorts, setCohorts] = useState<CohortRow[]>([]);
+  const [techHealth, setTechHealth] = useState<TechHealthData | null>(null);
+  const [customFunnels, setCustomFunnels] = useState<CustomFunnelRecord[]>([]);
+  const [selectedFunnelId, setSelectedFunnelId] = useState<string>('');
+  const [alertRules, setAlertRules] = useState<AlertRuleRecord[]>([]);
+  const [alertLogs, setAlertLogs] = useState<AlertLogRecord[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [testSending, setTestSending] = useState(false);
@@ -146,6 +179,9 @@ export const AnalyticsPage: React.FC = () => {
         if (targetRange === 'custom' && customEnd) queryParams.set('endDate', customEnd);
         if (deviceFilter !== 'all') queryParams.set('deviceType', deviceFilter);
         if (visitorTypeFilter !== 'all') queryParams.set('visitorType', visitorTypeFilter);
+        if (selectedFunnelId) queryParams.set('funnelId', selectedFunnelId);
+
+        const qs = queryParams.toString();
 
         const [
           overviewRes,
@@ -159,18 +195,40 @@ export const AnalyticsPage: React.FC = () => {
           liveRes,
           visitorsRes,
           goalsRes,
+          campaignsRes,
+          geoRes,
+          landingExitRes,
+          engagementRes,
+          heatmapRes,
+          flowsRes,
+          cohortsRes,
+          techHealthRes,
+          customFunnelsRes,
+          alertRulesRes,
+          alertLogsRes,
         ] = await Promise.allSettled([
-          apiClient.get(`/api/analytics/overview?${queryParams.toString()}`),
-          apiClient.get(`/api/analytics/timeseries?${queryParams.toString()}`),
-          apiClient.get(`/api/analytics/sources?${queryParams.toString()}`),
-          apiClient.get(`/api/analytics/pages?${queryParams.toString()}`),
-          apiClient.get(`/api/analytics/environment?${queryParams.toString()}`),
-          apiClient.get(`/api/analytics/events?${queryParams.toString()}`),
-          apiClient.get(`/api/analytics/funnel?${queryParams.toString()}`),
-          apiClient.get(`/api/analytics/journeys?${queryParams.toString()}`),
-          apiClient.get(`/api/analytics/live?${queryParams.toString()}`),
-          apiClient.get(`/api/analytics/visitors?${queryParams.toString()}`),
+          apiClient.get(`/api/analytics/overview?${qs}`),
+          apiClient.get(`/api/analytics/timeseries?${qs}`),
+          apiClient.get(`/api/analytics/sources?${qs}`),
+          apiClient.get(`/api/analytics/pages?${qs}`),
+          apiClient.get(`/api/analytics/environment?${qs}`),
+          apiClient.get(`/api/analytics/events?${qs}`),
+          apiClient.get(`/api/analytics/funnel?${qs}`),
+          apiClient.get(`/api/analytics/journeys?${qs}`),
+          apiClient.get(`/api/analytics/live?${qs}`),
+          apiClient.get(`/api/analytics/visitors?${qs}`),
           apiClient.get(`/api/analytics/conversions?websiteId=${targetSiteId}`),
+          apiClient.get(`/api/analytics/campaigns?${qs}`),
+          apiClient.get(`/api/analytics/geo?${qs}`),
+          apiClient.get(`/api/analytics/landing-exit?${qs}`),
+          apiClient.get(`/api/analytics/engagement?${qs}`),
+          apiClient.get(`/api/analytics/heatmap?${qs}`),
+          apiClient.get(`/api/analytics/flows?${qs}`),
+          apiClient.get(`/api/analytics/retention?${qs}`),
+          apiClient.get(`/api/analytics/tech-health?${qs}`),
+          apiClient.get(`/api/analytics/funnels?websiteId=${targetSiteId}`),
+          apiClient.get(`/api/analytics/alerts/rules?websiteId=${targetSiteId}`),
+          apiClient.get(`/api/analytics/alerts/logs?websiteId=${targetSiteId}`),
         ]);
 
         if (overviewRes.status === 'fulfilled') setOverview(overviewRes.value.data.data);
@@ -191,6 +249,17 @@ export const AnalyticsPage: React.FC = () => {
         if (liveRes.status === 'fulfilled') setLiveStats(liveRes.value.data.data);
         if (visitorsRes.status === 'fulfilled') setVisitors(visitorsRes.value.data.data || []);
         if (goalsRes.status === 'fulfilled') setConversionGoals(goalsRes.value.data.data || []);
+        if (campaignsRes.status === 'fulfilled') setCampaigns(campaignsRes.value.data.data || []);
+        if (geoRes.status === 'fulfilled') setGeo(geoRes.value.data.data || null);
+        if (landingExitRes.status === 'fulfilled') setLandingExit(landingExitRes.value.data.data || null);
+        if (engagementRes.status === 'fulfilled') setEngagement(engagementRes.value.data.data || null);
+        if (heatmapRes.status === 'fulfilled') setHeatmap(heatmapRes.value.data.data || null);
+        if (flowsRes.status === 'fulfilled') setFlows(flowsRes.value.data.data || []);
+        if (cohortsRes.status === 'fulfilled') setCohorts(cohortsRes.value.data.data || []);
+        if (techHealthRes.status === 'fulfilled') setTechHealth(techHealthRes.value.data.data || null);
+        if (customFunnelsRes.status === 'fulfilled') setCustomFunnels(customFunnelsRes.value.data.data || []);
+        if (alertRulesRes.status === 'fulfilled') setAlertRules(alertRulesRes.value.data.data || []);
+        if (alertLogsRes.status === 'fulfilled') setAlertLogs(alertLogsRes.value.data.data || []);
 
         setLastUpdated(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
 
@@ -206,14 +275,112 @@ export const AnalyticsPage: React.FC = () => {
         setLoading(false);
       }
     },
-    [selectedWebsiteId, range, customStart, customEnd, deviceFilter, visitorTypeFilter]
+    [selectedWebsiteId, range, customStart, customEnd, deviceFilter, visitorTypeFilter, selectedFunnelId]
   );
 
   useEffect(() => {
     if (selectedWebsiteId) {
       loadAnalytics(selectedWebsiteId, range);
     }
-  }, [selectedWebsiteId, range, customStart, customEnd, deviceFilter, visitorTypeFilter, loadAnalytics]);
+  }, [selectedWebsiteId, range, customStart, customEnd, deviceFilter, visitorTypeFilter, selectedFunnelId, loadAnalytics]);
+
+  const handleExportCsv = async (
+    section: 'overview' | 'pages' | 'sources' | 'campaigns' | 'geo' | 'events' | 'errors'
+  ) => {
+    if (!selectedWebsiteId) return;
+    try {
+      const params = new URLSearchParams({
+        websiteId: selectedWebsiteId,
+        range,
+        section,
+        format: 'csv',
+      });
+      if (range === 'custom' && customStart) params.set('startDate', customStart);
+      if (range === 'custom' && customEnd) params.set('endDate', customEnd);
+      const res = await apiClient.get(`/api/analytics/export?${params.toString()}`, { responseType: 'blob' });
+      const blob = new Blob([res.data], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `webpilot-${section}-${range}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${section} CSV`);
+    } catch {
+      toast.error('Failed to export CSV report');
+    }
+  };
+
+  const handleCreateFunnel = async (payload: { name: string; isDefault: boolean; steps: CustomFunnelStep[] }) => {
+    if (!selectedWebsiteId) return;
+    try {
+      const res = await apiClient.post('/api/analytics/funnels', {
+        websiteId: selectedWebsiteId,
+        ...payload,
+      });
+      toast.success('Custom funnel saved');
+      setSelectedFunnelId(res.data.data.id);
+      await loadAnalytics();
+    } catch {
+      toast.error('Failed to save custom funnel');
+    }
+  };
+
+  const handleDeleteFunnel = async (id: string) => {
+    try {
+      await apiClient.delete(`/api/analytics/funnels/${id}`);
+      toast.success('Custom funnel deleted');
+      if (selectedFunnelId === id) setSelectedFunnelId('');
+      await loadAnalytics();
+    } catch {
+      toast.error('Failed to delete funnel');
+    }
+  };
+
+  const handleCreateAlertRule = async (payload: { name: string; metric: string; thresholdPct: number }) => {
+    if (!selectedWebsiteId) return;
+    try {
+      await apiClient.post('/api/analytics/alerts/rules', {
+        websiteId: selectedWebsiteId,
+        ...payload,
+      });
+      toast.success('Alert rule added');
+      await loadAnalytics();
+    } catch {
+      toast.error('Failed to add alert rule');
+    }
+  };
+
+  const handleDeleteAlertRule = async (id: string) => {
+    try {
+      await apiClient.delete(`/api/analytics/alerts/rules/${id}`);
+      toast.success('Alert rule removed');
+      await loadAnalytics();
+    } catch {
+      toast.error('Failed to remove alert rule');
+    }
+  };
+
+  const handleEvaluateAnomalies = async () => {
+    if (!selectedWebsiteId) return;
+    try {
+      const res = await apiClient.post('/api/analytics/alerts/evaluate', { websiteId: selectedWebsiteId });
+      const count = res.data.data?.newAlertsTriggered ?? 0;
+      toast.success(count > 0 ? `${count} anomaly alert(s) triggered` : 'All metrics look normal');
+      await loadAnalytics();
+    } catch {
+      toast.error('Failed to evaluate anomalies');
+    }
+  };
+
+  const handleMarkAlertRead = async (id: string) => {
+    try {
+      await apiClient.patch(`/api/analytics/alerts/logs/${id}/read`);
+      await loadAnalytics();
+    } catch {
+      toast.error('Failed to mark alert read');
+    }
+  };
 
   const handleSaveConversionGoal = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -306,14 +473,6 @@ export const AnalyticsPage: React.FC = () => {
     } finally {
       setTestSending(false);
     }
-  };
-
-  const formatDuration = (sec: number) => {
-    if (!sec || sec <= 0) return '0s';
-    if (sec < 60) return `${sec}s`;
-    const mins = Math.floor(sec / 60);
-    const rem = sec % 60;
-    return `${mins}m ${rem}s`;
   };
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -466,15 +625,22 @@ export const AnalyticsPage: React.FC = () => {
         </div>
       )}
 
+      {/* Ask Analytics AI Copilot */}
+      {websites.length > 0 && (
+        <AskAiCopilotPanel websiteId={selectedWebsiteId} range={range} />
+      )}
+
       {/* Navigation Sub-Tabs */}
       <div className="flex items-center gap-1 rounded-xl border border-zinc-200/90 dark:border-zinc-800/90 bg-zinc-100/70 dark:bg-zinc-900/70 p-1 overflow-x-auto no-scrollbar text-xs">
         {[
           { key: 'overview', label: 'Overview', icon: TrendingUp },
+          { key: 'acquisition', label: 'Campaigns & Geo', icon: Megaphone },
           { key: 'visitors', label: 'Visitors', icon: Users },
-          { key: 'pages', label: 'Pages', icon: FileText },
+          { key: 'pages', label: 'Pages & UX', icon: FileText },
           { key: 'live', label: 'Realtime', icon: Activity },
-          { key: 'funnel', label: 'Funnels & Journeys', icon: GitCommit },
+          { key: 'funnel', label: 'Funnels & Retention', icon: GitCommit },
           { key: 'events', label: 'Events', icon: MousePointer },
+          { key: 'health', label: 'Health & Alerts', icon: ShieldAlert },
           { key: 'sdk', label: 'SDK Setup', icon: Code2 },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -499,200 +665,22 @@ export const AnalyticsPage: React.FC = () => {
 
       {/* TAB: OVERVIEW */}
       {activeTab === 'overview' && (
-        <div className="space-y-6">
-          {/* Unified Metric Grid (Plausible-style crisp metrics, zero hardcoded percentages) */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            <Card className="p-4">
-              <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Unique Visitors</p>
-              <h3 className="text-2xl font-semibold text-zinc-900 dark:text-white mt-1 tabular-nums">
-                {overview?.uniqueVisitors ?? 0}
-              </h3>
-            </Card>
+        <OverviewTab
+          overview={overview}
+          timeseries={timeseries}
+          sources={sources}
+          pages={pages}
+          heatmap={heatmap}
+          theme={theme}
+          tooltipStyles={tooltipStyles}
+          onGoToPages={() => setActiveTab('pages')}
+          onExportCsv={handleExportCsv}
+        />
+      )}
 
-            <Card className="p-4">
-              <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Sessions</p>
-              <h3 className="text-2xl font-semibold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">
-                {overview?.totalSessions ?? 0}
-              </h3>
-            </Card>
-
-            <Card className="p-4">
-              <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Pageviews</p>
-              <h3 className="text-2xl font-semibold text-zinc-900 dark:text-white mt-1 tabular-nums">
-                {overview?.totalPageViews ?? 0}
-              </h3>
-            </Card>
-
-            <Card className="p-4">
-              <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Pages / Session</p>
-              <h3 className="text-2xl font-semibold text-zinc-900 dark:text-white mt-1 tabular-nums">
-                {overview?.pagesPerSession ?? 0}
-              </h3>
-            </Card>
-
-            <Card className="p-4">
-              <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Bounce Rate</p>
-              <h3 className="text-2xl font-semibold text-zinc-900 dark:text-white mt-1 tabular-nums">
-                {overview?.bounceRate ?? 0}%
-              </h3>
-            </Card>
-
-            <Card className="p-4">
-              <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Avg Duration</p>
-              <h3 className="text-2xl font-semibold text-zinc-900 dark:text-white mt-1 tabular-nums">
-                {formatDuration(overview?.avgSessionDuration ?? 0)}
-              </h3>
-            </Card>
-          </div>
-
-          {/* Primary Traffic Chart */}
-          <Card>
-            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2">
-              <div>
-                <CardTitle>Traffic Trend</CardTitle>
-                <CardDescription>Visitors and pageviews over the selected period.</CardDescription>
-              </div>
-              <div className="flex items-center gap-4 text-xs">
-                <span className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
-                  <span className="h-2 w-2 rounded-full bg-blue-600" /> Visitors
-                </span>
-                <span className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
-                  <span className="h-2 w-2 rounded-full bg-zinc-400 dark:bg-zinc-500" /> Pageviews
-                </span>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="h-64 sm:h-72 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={timeseries}>
-                    <defs>
-                      <linearGradient id="colorVisitors" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#2563eb" stopOpacity={0.22} />
-                        <stop offset="95%" stopColor="#2563eb" stopOpacity={0.0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#27272a' : '#e4e4e7'} />
-                    <XAxis dataKey="label" stroke="#71717a" fontSize={11} tickLine={false} axisLine={false} />
-                    <YAxis stroke="#71717a" fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} />
-                    <Tooltip contentStyle={tooltipStyles} />
-                    <Area
-                      type="monotone"
-                      dataKey="visitors"
-                      stroke="#2563eb"
-                      strokeWidth={2}
-                      fillOpacity={1}
-                      fill="url(#colorVisitors)"
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="pageviews"
-                      stroke="#71717a"
-                      strokeWidth={1.5}
-                      strokeDasharray="4 4"
-                      fillOpacity={0}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Split Tables: Top Sources & Top Pages */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-3">
-                <div>
-                  <CardTitle>Top Sources</CardTitle>
-                  <CardDescription>Referrer channels and bounce rate.</CardDescription>
-                </div>
-                <Badge variant="outline">Channels</Badge>
-              </CardHeader>
-              <CardContent>
-                <div className="overflow-x-auto -mx-4 sm:mx-0">
-                  <table className="w-full min-w-[360px] text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-500">
-                        <th className="py-2.5 px-3">Source</th>
-                        <th className="py-2.5 px-3 text-right">Bounce Rate</th>
-                        <th className="py-2.5 px-3 text-right">Sessions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
-                      {sources.length > 0 ? (
-                        sources.map((src, i) => (
-                          <tr key={i} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
-                            <td className="py-2.5 px-3 font-medium text-zinc-900 dark:text-zinc-100">{src.name}</td>
-                            <td className="py-2.5 px-3 text-right text-zinc-500 tabular-nums">{src.bounceRate}%</td>
-                            <td className="py-2.5 px-3 text-right font-semibold text-zinc-900 dark:text-white tabular-nums">
-                              {src.sessions}
-                            </td>
-                          </tr>
-                        ))
-                      ) : (
-                        <tr>
-                          <td colSpan={3} className="py-8 text-center text-zinc-500">
-                            No traffic sources recorded yet.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-                <div>
-                  <CardTitle>Top Pages</CardTitle>
-                  <CardDescription>Most visited paths and average time.</CardDescription>
-                </div>
-                <button
-                  onClick={() => setActiveTab('pages')}
-                  className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5 cursor-pointer shrink-0"
-                >
-                  View all ({pages.length}) <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              </CardHeader>
-              <CardContent>
-                <div className="overflow-x-auto -mx-4 sm:mx-0">
-                  <table className="w-full min-w-[360px] text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-500">
-                        <th className="py-2.5 px-3">Path</th>
-                        <th className="py-2.5 px-3 text-right">Avg Time</th>
-                        <th className="py-2.5 px-3 text-right">Views</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
-                      {pages.length > 0 ? (
-                        pages.slice(0, 8).map((p, i) => (
-                          <tr key={i} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
-                            <td className="py-2.5 px-3 font-mono text-[11px] text-zinc-800 dark:text-zinc-200 truncate max-w-[200px]">
-                              {p.path}
-                            </td>
-                            <td className="py-2.5 px-3 text-right text-zinc-500 tabular-nums">
-                              {formatDuration(p.avgDuration)}
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-semibold text-zinc-900 dark:text-white tabular-nums">
-                              {p.views}
-                            </td>
-                          </tr>
-                        ))
-                      ) : (
-                        <tr>
-                          <td colSpan={3} className="py-8 text-center text-zinc-500">
-                            No pageviews recorded yet.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
+      {/* TAB: CAMPAIGNS & GEO */}
+      {activeTab === 'acquisition' && (
+        <AcquisitionTab campaigns={campaigns} geo={geo} onExportCsv={handleExportCsv} />
       )}
 
       {/* TAB: VISITORS (PER-USER PROFILES) */}
@@ -864,156 +852,16 @@ export const AnalyticsPage: React.FC = () => {
         </div>
       )}
 
-      {/* TAB: PAGES (PER-PAGE BREAKDOWN) */}
+      {/* TAB: PAGES & UX BEHAVIOUR */}
       {activeTab === 'pages' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <Card className="p-4">
-              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Unique Pages</p>
-              <h3 className="text-2xl font-semibold text-zinc-900 dark:text-white mt-1 tabular-nums">{pages.length}</h3>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Total Pageviews</p>
-              <h3 className="text-2xl font-semibold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">
-                {pages.reduce((acc, p) => acc + (p.views || 0), 0)}
-              </h3>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Top Page</p>
-              <h3 className="text-sm font-mono font-semibold text-zinc-900 dark:text-white mt-2 truncate">
-                {pages[0]?.path || '/'}
-              </h3>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Avg Time on Page</p>
-              <h3 className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
-                {formatDuration(Math.round(pages.reduce((acc, p) => acc + (p.avgDuration || 0), 0) / (pages.length || 1)))}
-              </h3>
-            </Card>
-          </div>
-
-          <Card>
-            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-zinc-200 dark:border-zinc-800">
-              <div>
-                <CardTitle>Pages Breakdown</CardTitle>
-                <CardDescription>
-                  Views, unique visitors, duration, and bounce rate per URL path.
-                </CardDescription>
-              </div>
-              <div className="relative w-full sm:w-64">
-                <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
-                <input
-                  type="text"
-                  placeholder="Filter by path or title..."
-                  value={pageSearch}
-                  onChange={(e) => setPageSearch(e.target.value)}
-                  className="h-9 w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 pl-9 pr-3 text-xs text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:border-blue-600"
-                />
-              </div>
-            </CardHeader>
-            <CardContent className="pt-2">
-              <div className="overflow-x-auto -mx-4 sm:mx-0">
-                <table className="w-full min-w-[760px] text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-500">
-                      <th className="py-3 px-4">Page Path & Title</th>
-                      <th className="py-3 px-4">Pageviews</th>
-                      <th className="py-3 px-4 text-center">Visitors</th>
-                      <th className="py-3 px-4 text-center">Entries / Exits</th>
-                      <th className="py-3 px-4 text-center">Avg Time</th>
-                      <th className="py-3 px-4 text-center">Bounce Rate</th>
-                      <th className="py-3 px-4 text-right">Last Visited</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
-                    {(() => {
-                      const maxPageViews = Math.max(...pages.map((p) => p.views || 0), 1);
-                      const filtered = pages.filter((p) => {
-                        if (!pageSearch.trim()) return true;
-                        const q = pageSearch.toLowerCase();
-                        return (
-                          p.path.toLowerCase().includes(q) ||
-                          (p.title && p.title.toLowerCase().includes(q))
-                        );
-                      });
-
-                      if (filtered.length === 0) {
-                        return (
-                          <tr>
-                            <td colSpan={7} className="py-12 text-center text-zinc-500">
-                              <FileText className="h-7 w-7 mx-auto mb-2 opacity-40" />
-                              <p className="font-medium text-zinc-700 dark:text-zinc-300">No pages recorded yet.</p>
-                              <p className="text-[11px] mt-1">Visit pages on your site with the SDK installed to log pageviews.</p>
-                            </td>
-                          </tr>
-                        );
-                      }
-
-                      return filtered.map((p, i) => (
-                        <tr key={i} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors">
-                          <td className="py-3 px-4">
-                            <div className="space-y-0.5 max-w-xs">
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-mono font-medium text-blue-600 dark:text-blue-400 truncate">
-                                  {p.path}
-                                </span>
-                                {activeWebsite?.url && (
-                                  <a
-                                    href={activeWebsite.url.replace(/\/+$/, '') + (p.path.startsWith('/') ? p.path : '/' + p.path)}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 shrink-0"
-                                    title="Open page"
-                                  >
-                                    <ExternalLink className="h-3 w-3" />
-                                  </a>
-                                )}
-                              </div>
-                              <p className="text-[11px] text-zinc-500 truncate">{p.title || p.path}</p>
-                            </div>
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="space-y-1 w-40">
-                              <div className="flex items-center justify-between text-xs font-medium tabular-nums">
-                                <span className="text-zinc-900 dark:text-white">{p.views}</span>
-                                <span className="text-zinc-400 text-[11px]">
-                                  {Math.round((p.views / maxPageViews) * 100)}%
-                                </span>
-                              </div>
-                              <div className="h-1.5 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
-                                <div
-                                  className="h-full bg-blue-600 rounded-full"
-                                  style={{ width: `${Math.max((p.views / maxPageViews) * 100, 3)}%` }}
-                                />
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 text-center font-semibold text-zinc-900 dark:text-white tabular-nums">
-                            {p.uniqueVisitors || 1}
-                          </td>
-                          <td className="py-3 px-4 text-center text-zinc-600 dark:text-zinc-400 tabular-nums">
-                            {p.entries ?? 0} / {p.exits ?? 0}
-                          </td>
-                          <td className="py-3 px-4 text-center text-zinc-700 dark:text-zinc-300 tabular-nums">
-                            {formatDuration(p.avgDuration)}
-                          </td>
-                          <td className="py-3 px-4 text-center">
-                            <Badge variant={p.bounceRate > 60 ? 'warning' : 'success'}>
-                              {p.bounceRate}%
-                            </Badge>
-                          </td>
-                          <td className="py-3 px-4 text-right text-zinc-500 text-[11px] tabular-nums">
-                            {p.lastVisited ? new Date(p.lastVisited).toLocaleString() : '—'}
-                          </td>
-                        </tr>
-                      ));
-                    })()}
-                  </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        <PagesAndUxTab
+          pages={pages}
+          pageSearch={pageSearch}
+          onPageSearchChange={setPageSearch}
+          landingExit={landingExit}
+          engagement={engagement}
+          onExportCsv={handleExportCsv}
+        />
       )}
 
       {/* TAB: REALTIME & DEVICES */}
@@ -1126,140 +974,46 @@ export const AnalyticsPage: React.FC = () => {
         </div>
       )}
 
-      {/* TAB: FUNNELS & JOURNEYS */}
+      {/* TAB: FUNNELS & RETENTION */}
       {activeTab === 'funnel' && (
-        <div className="space-y-6">
-          <Card>
-            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <CardTitle>Conversion Funnel &amp; Custom Goals</CardTitle>
-                <CardDescription>
-                  Progression from initial visit through engagement and configured conversion goals.
-                </CardDescription>
-              </div>
-              <form onSubmit={handleSaveConversionGoal} className="flex items-center gap-2">
-                <input
-                  type="text"
-                  placeholder="Conversion event (e.g. purchase)"
-                  value={newGoalEventName}
-                  onChange={(e) => setNewGoalEventName(e.target.value)}
-                  className="h-8 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2.5 text-xs text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:border-blue-600"
-                />
-                <Button type="submit" size="sm" variant="outline" isLoading={savingGoal} leftIcon={<Plus className="h-3.5 w-3.5" />}>
-                  Add Goal
-                </Button>
-              </form>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              {conversionGoals.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-zinc-200 dark:border-zinc-800">
-                  <span className="text-[11px] font-medium text-zinc-500">Active Conversion Events:</span>
-                  {conversionGoals.map((goal) => (
-                    <span
-                      key={goal.id}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-[11px] font-mono text-blue-700 dark:text-blue-300"
-                    >
-                      {goal.eventName}
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteConversionGoal(goal.id)}
-                        className="text-blue-500 hover:text-rose-500 cursor-pointer"
-                        title="Remove conversion goal"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              <div className="space-y-4">
-                {funnel.map((step, idx) => (
-                  <div key={idx} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs font-medium">
-                      <span className="text-zinc-900 dark:text-white flex items-center gap-2">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-[10px] font-semibold">
-                          {idx + 1}
-                        </span>
-                        {step.step}
-                      </span>
-                      <div className="flex items-center gap-3 text-zinc-500 tabular-nums">
-                        <span>{step.count} users</span>
-                        <span className="text-zinc-900 dark:text-white font-semibold">{step.percentage}%</span>
-                      </div>
-                    </div>
-                    <div className="h-2.5 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
-                      <div
-                        className="h-full bg-blue-600 rounded-full transition-all duration-300"
-                        style={{ width: `${Math.max(step.percentage, 2)}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Recent User Journeys</CardTitle>
-              <CardDescription>
-                Sequence of pages and events recorded within recent visitor sessions.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {journeys.length > 0 ? (
-                  journeys.map((j, i) => (
-                    <div
-                      key={i}
-                      className="p-4 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 space-y-3"
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline" className="font-mono">
-                            {j.visitorId.substring(0, 14)}
-                          </Badge>
-                          <span className="text-zinc-500">{j.device}</span>
-                        </div>
-                        <span className="text-zinc-500 text-[11px] tabular-nums">
-                          {new Date(j.startedAt).toLocaleString()} • {formatDuration(j.durationSeconds)}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                        {j.journeySteps.map((s: { eventName: string; pageUrl: string }, sIdx: number) => (
-                          <React.Fragment key={sIdx}>
-                            <span className="px-2.5 py-1 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 font-medium">
-                              {s.eventName}
-                            </span>
-                            {sIdx < j.journeySteps.length - 1 && (
-                              <span className="text-zinc-400">→</span>
-                            )}
-                          </React.Fragment>
-                        ))}
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-center py-8 text-zinc-500 text-xs">
-                    No visitor sessions recorded yet.
-                  </p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        <FunnelAndRetentionTab
+          websiteId={selectedWebsiteId}
+          funnel={funnel}
+          customFunnels={customFunnels}
+          selectedFunnelId={selectedFunnelId}
+          onSelectFunnel={setSelectedFunnelId}
+          onCreateFunnel={handleCreateFunnel}
+          onDeleteFunnel={handleDeleteFunnel}
+          conversionGoals={conversionGoals}
+          newGoalEventName={newGoalEventName}
+          onNewGoalChange={setNewGoalEventName}
+          savingGoal={savingGoal}
+          onSaveConversionGoal={handleSaveConversionGoal}
+          onDeleteConversionGoal={handleDeleteConversionGoal}
+          flows={flows}
+          cohorts={cohorts}
+          journeys={journeys}
+        />
       )}
 
       {/* TAB: EVENTS */}
       {activeTab === 'events' && (
         <Card>
-          <CardHeader>
-            <CardTitle>Event Telemetry</CardTitle>
-            <CardDescription>
-              Frequency of tracked interactions across your site or app.
-            </CardDescription>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <div>
+              <CardTitle>Event Telemetry</CardTitle>
+              <CardDescription>
+                Frequency of tracked interactions across your site or app.
+              </CardDescription>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleExportCsv('events')}
+              leftIcon={<Download className="h-3.5 w-3.5" />}
+            >
+              Export CSV
+            </Button>
           </CardHeader>
           <CardContent>
             <div className="space-y-2.5">
@@ -1295,6 +1049,21 @@ export const AnalyticsPage: React.FC = () => {
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {/* TAB: HEALTH & ALERTS */}
+      {activeTab === 'health' && (
+        <TechHealthAndAlertsTab
+          websiteId={selectedWebsiteId}
+          techHealth={techHealth}
+          alertRules={alertRules}
+          alertLogs={alertLogs}
+          onCreateAlertRule={handleCreateAlertRule}
+          onDeleteAlertRule={handleDeleteAlertRule}
+          onEvaluateAnomalies={handleEvaluateAnomalies}
+          onMarkAlertRead={handleMarkAlertRead}
+          onExportCsv={handleExportCsv}
+        />
       )}
 
       {/* TAB: SDK SETUP */}

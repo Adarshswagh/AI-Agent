@@ -21,6 +21,8 @@ from app.models.intelligence import (
     BusinessInsightResponse,
     NotificationTemplateRequest,
     NotificationTemplateResponse,
+    AnalyticsCopilotRequest,
+    AnalyticsCopilotResponse,
 )
 
 logger = logging.getLogger("webpilot-ai-services.intelligence")
@@ -635,6 +637,81 @@ Return STRICT JSON:
             body=body,
             variables_used=["customer_name", "business_name", "product_name", "lead_id", "assigned_to"],
             meta_template_note=note,
+            ai_meta=meta,
+        )
+
+    # -------------------------------------------------------------
+    # ADVANCED ANALYTICS: ASK ANALYTICS AI COPILOT
+    # -------------------------------------------------------------
+    async def ask_analytics_copilot(self, req: AnalyticsCopilotRequest) -> AnalyticsCopilotResponse:
+        system_prompt = (
+            "You are WebPilot Analytics Copilot. Answer the user's question strictly using the provided "
+            "real analytics snapshot. Never invent numbers not present in the snapshot. Keep the answer "
+            "concise, clear, and actionable."
+        )
+        prompt = f"""User Question: {req.question}
+
+Analytics Snapshot (JSON):
+{json.dumps(req.analytics_snapshot, default=str)[:4500]}
+
+Return STRICT JSON:
+{{
+  "answer": "Clear direct answer citing exact numbers from the snapshot",
+  "highlights": ["Key metric highlight 1", "Key metric highlight 2"],
+  "suggested_actions": ["Actionable next step 1", "Actionable next step 2"]
+}}"""
+
+        parsed, meta = await self._call_llm_json(
+            prompt, system_prompt, req.provider_override, req.model_override
+        )
+        if parsed and parsed.get("answer"):
+            return AnalyticsCopilotResponse(
+                answer=str(parsed["answer"]),
+                highlights=[str(x) for x in (parsed.get("highlights") or [])][:5],
+                suggested_actions=[str(x) for x in (parsed.get("suggested_actions") or [])][:4],
+                ai_meta=meta,
+            )
+
+        # Honest deterministic fallback grounded in snapshot
+        snap = req.analytics_snapshot or {}
+        ov = snap.get("overview") or {}
+        pages = snap.get("topPages") or []
+        sources = snap.get("topSources") or []
+        funnel = snap.get("funnel") or []
+        q = req.question.lower()
+
+        answer = (
+            f"Over the selected range ({snap.get('range', '30d')}), your website recorded "
+            f"{ov.get('uniqueVisitors', 0)} unique visitors, {ov.get('totalSessions', 0)} sessions, "
+            f"and {ov.get('totalPageViews', 0)} pageviews ({ov.get('bounceRate', 0)}% bounce rate, "
+            f"{ov.get('conversionRate', 0)}% conversion rate)."
+        )
+        if "bounce" in q or "exit" in q:
+            if pages:
+                worst = max(pages, key=lambda p: p.get("bounceRate", 0))
+                answer = f"Overall bounce rate is {ov.get('bounceRate', 0)}%. Highest bounce page is {worst.get('path')} at {worst.get('bounceRate', 0)}% ({worst.get('views', 0)} views)."
+        elif "source" in q or "traffic" in q or "campaign" in q:
+            if sources:
+                top_s = sources[0]
+                answer = f"Top source is {top_s.get('name')} with {top_s.get('sessions', 0)} sessions ({top_s.get('bounceRate', 0)}% bounce rate, {top_s.get('conversions', 0)} conversions)."
+        elif "funnel" in q or "convert" in q or "lead" in q:
+            if funnel:
+                last_step = funnel[-1]
+                answer = f"Total conversions: {ov.get('totalConversions', 0)} ({ov.get('conversionRate', 0)}% of sessions). Final funnel step '{last_step.get('step')}' reached {last_step.get('count', 0)} ({last_step.get('percentage', 0)}%)."
+
+        highlights = []
+        if pages:
+            highlights.append(f"Top page: {pages[0].get('path')} ({pages[0].get('views', 0)} views)")
+        if sources:
+            highlights.append(f"Top channel: {sources[0].get('name')} ({sources[0].get('sessions', 0)} sessions)")
+
+        return AnalyticsCopilotResponse(
+            answer=answer,
+            highlights=highlights,
+            suggested_actions=[
+                "Configure a Custom Funnel matching your key landing pages and form_submit events.",
+                "Monitor high-bounce pages and add clearer primary CTAs.",
+            ],
             ai_meta=meta,
         )
 

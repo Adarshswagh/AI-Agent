@@ -4,6 +4,11 @@ export interface WebPilotConfig {
   autoPageView?: boolean;
   autoOutboundLinks?: boolean;
   autoScrollDepth?: boolean;
+  autoClickTracking?: boolean;
+  autoRageClicks?: boolean;
+  autoWebVitals?: boolean;
+  autoErrorTracking?: boolean;
+  autoFormTracking?: boolean;
   sessionTimeoutMinutes?: number;
   batchIntervalMs?: number;
   maxBatchSize?: number;
@@ -57,5 +62,6 @@ export interface TrackingEventPayload {
   source?: string;
   medium?: string;
   campaign?: string;
+  timezone?: string;
 }
 

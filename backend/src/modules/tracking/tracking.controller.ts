@@ -9,11 +9,42 @@ import {
 } from './tracking.validator';
 
 export class TrackingController {
+  /**
+   * Extract geo hints from standard reverse proxy / CDN headers (Cloudflare, Vercel, CloudFront, Nginx).
+   */
+  private extractGeoHeaders(req: Request): { country?: string; city?: string; region?: string } {
+    const pick = (key: string): string | undefined => {
+      const val = req.headers[key];
+      return typeof val === 'string' && val.trim() && val.trim().toUpperCase() !== 'XX'
+        ? decodeURIComponent(val.trim()).substring(0, 100)
+        : undefined;
+    };
+
+    const country =
+      pick('cf-ipcountry') ||
+      pick('x-vercel-ip-country') ||
+      pick('cloudfront-viewer-country') ||
+      pick('x-country-code') ||
+      pick('x-geo-country');
+    const city = pick('x-vercel-ip-city') || pick('cf-ipcity') || pick('x-geo-city');
+    const region =
+      pick('x-vercel-ip-country-region') || pick('cf-region') || pick('x-geo-region');
+
+    return { country, city, region };
+  }
+
   async collect(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const validated = IngestionEventSchema.parse(req.body);
       const origin = req.headers.origin as string | undefined;
-      const result = await trackingService.processEvent(validated, origin);
+      const geo = this.extractGeoHeaders(req);
+      const enriched = {
+        ...validated,
+        country: validated.country || geo.country,
+        city: validated.city || geo.city,
+        region: validated.region || geo.region,
+      };
+      const result = await trackingService.processEvent(enriched, origin);
       res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);
@@ -24,7 +55,14 @@ export class TrackingController {
     try {
       const validated = BatchIngestionSchema.parse(req.body);
       const origin = req.headers.origin as string | undefined;
-      const result = await trackingService.processBatch(validated.events, origin);
+      const geo = this.extractGeoHeaders(req);
+      const enrichedEvents = validated.events.map((evt) => ({
+        ...evt,
+        country: evt.country || geo.country,
+        city: evt.city || geo.city,
+        region: evt.region || geo.region,
+      }));
+      const result = await trackingService.processBatch(enrichedEvents, origin);
       res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);
@@ -35,7 +73,16 @@ export class TrackingController {
     try {
       const validated = SessionStartSchema.parse(req.body);
       const origin = req.headers.origin as string | undefined;
-      const result = await trackingService.startSession(validated, origin);
+      const geo = this.extractGeoHeaders(req);
+      const result = await trackingService.startSession(
+        {
+          ...validated,
+          country: validated.country || geo.country,
+          city: validated.city || geo.city,
+          region: validated.region || geo.region,
+        },
+        origin
+      );
       res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);

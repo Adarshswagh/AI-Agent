@@ -77,3 +77,39 @@ export function generateUUID(): string {
   return 'wp_' + Math.random().toString(36).substring(2, 12) + Date.now().toString(36);
 }
 
+export function detectTimezone(): string | undefined {
+  if (typeof Intl === 'undefined' || !Intl.DateTimeFormat) return undefined;
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function describeElement(el: HTMLElement | null): { tag: string; label: string; selector: string } {
+  if (!el) return { tag: 'unknown', label: '', selector: '' };
+  const tag = (el.tagName || 'unknown').toLowerCase();
+  const trackAttr = el.getAttribute('data-wp-track');
+  const ariaLabel = el.getAttribute('aria-label');
+  const inputVal =
+    el instanceof HTMLInputElement && (el.type === 'submit' || el.type === 'button') ? el.value : '';
+  const text = (trackAttr || ariaLabel || el.innerText || inputVal || el.getAttribute('title') || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .substring(0, 80);
+
+  let selector = tag;
+  if (el.id) {
+    selector += `#${el.id.substring(0, 40)}`;
+  } else if (typeof el.className === 'string' && el.className.trim()) {
+    const firstClasses = el.className
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .join('.');
+    if (firstClasses) selector += `.${firstClasses.substring(0, 60)}`;
+  }
+
+  return { tag, label: text || selector, selector: selector.substring(0, 120) };
+}
+

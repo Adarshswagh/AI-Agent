@@ -194,3 +194,20 @@ class NotificationTemplateResponse(BaseModel):
     variables_used: List[str] = []
     meta_template_note: Optional[str] = None
     ai_meta: AIExecutionMetadata
+
+
+# -----------------------------------------
+# ADVANCED ANALYTICS: ASK ANALYTICS COPILOT
+# -----------------------------------------
+class AnalyticsCopilotRequest(BaseModel):
+    question: str
+    analytics_snapshot: Dict[str, Any] = {}
+    provider_override: Optional[str] = None
+    model_override: Optional[str] = None
+
+
+class AnalyticsCopilotResponse(BaseModel):
+    answer: str
+    highlights: List[str] = []
+    suggested_actions: List[str] = []
+    ai_meta: AIExecutionMetadata

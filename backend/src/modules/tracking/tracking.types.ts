@@ -16,6 +16,10 @@ export interface IngestionEventDto {
   source?: string;
   medium?: string;
   campaign?: string;
+  country?: string;
+  city?: string;
+  region?: string;
+  timezone?: string;
 }
 
 export interface BatchIngestionDto {
@@ -34,6 +38,10 @@ export interface SessionStartDto {
   deviceType?: string;
   browser?: string;
   os?: string;
+  country?: string;
+  city?: string;
+  region?: string;
+  timezone?: string;
   timestamp?: string;
 }
 

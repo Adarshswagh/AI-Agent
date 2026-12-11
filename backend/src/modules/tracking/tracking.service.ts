@@ -4,7 +4,39 @@ import { env } from '../../config/env';
 import { IngestionEventDto, SessionStartDto, SessionEndDto } from './tracking.types';
 import { enqueueTrackingEvents } from '../../queues/tracking.queue';
 
+const TIMEZONE_COUNTRY_FALLBACK: Record<string, string> = {
+  'Asia/Kolkata': 'IN',
+  'Asia/Calcutta': 'IN',
+  'America/New_York': 'US',
+  'America/Chicago': 'US',
+  'America/Denver': 'US',
+  'America/Los_Angeles': 'US',
+  'Europe/London': 'GB',
+  'Asia/Dubai': 'AE',
+  'Asia/Singapore': 'SG',
+  'Australia/Sydney': 'AU',
+  'Europe/Berlin': 'DE',
+  'Europe/Paris': 'FR',
+  'Asia/Tokyo': 'JP',
+  'America/Toronto': 'CA',
+};
+
 export class TrackingService {
+  private resolveGeo(dto: { country?: string; city?: string; region?: string; timezone?: string }) {
+    let country = dto.country?.trim() || undefined;
+    if (!country && dto.timezone && TIMEZONE_COUNTRY_FALLBACK[dto.timezone]) {
+      country = TIMEZONE_COUNTRY_FALLBACK[dto.timezone];
+    }
+    const city =
+      dto.city?.trim() ||
+      (dto.timezone && dto.timezone.includes('/') ? dto.timezone.split('/').pop()?.replace(/_/g, ' ') : undefined);
+    return {
+      country: country || null,
+      city: city || null,
+      region: dto.region?.trim() || null,
+      timezone: dto.timezone?.trim() || null,
+    };
+  }
   /**
    * Verify that a siteId exists and is valid.
    */
@@ -155,6 +187,7 @@ export class TrackingService {
     this.verifyOrigin(website.domain, clientOrigin);
 
     const validDate = this.parseValidTimestamp(dto.timestamp);
+    const geo = this.resolveGeo(dto);
 
     const identifiedId =
       dto.eventName === 'identify' && dto.eventProperties
@@ -195,6 +228,10 @@ export class TrackingService {
             deviceType: dto.deviceType || 'desktop',
             browser: dto.browser || 'Unknown',
             operatingSystem: dto.os || 'Unknown',
+            country: geo.country,
+            city: geo.city,
+            region: geo.region,
+            timezone: geo.timezone,
             externalUserId: identifiedId || null,
           },
           update: {
@@ -202,6 +239,10 @@ export class TrackingService {
             deviceType: dto.deviceType || undefined,
             browser: dto.browser || undefined,
             operatingSystem: dto.os || undefined,
+            ...(geo.country ? { country: geo.country } : {}),
+            ...(geo.city ? { city: geo.city } : {}),
+            ...(geo.region ? { region: geo.region } : {}),
+            ...(geo.timezone ? { timezone: geo.timezone } : {}),
             ...(identifiedId ? { externalUserId: identifiedId } : {}),
           },
         });
@@ -228,6 +269,8 @@ export class TrackingService {
             deviceType: dto.deviceType || 'desktop',
             browser: dto.browser || 'Unknown',
             operatingSystem: dto.os || 'Unknown',
+            country: geo.country,
+            city: geo.city,
             pageViewCount: dto.eventName === 'page_view' ? 1 : 0,
             eventCount: 1,
             isBounce: true,
@@ -361,6 +404,7 @@ export class TrackingService {
     if (!website) throw Object.assign(new Error('Invalid siteId'), { statusCode: 403 });
     this.verifyOrigin(website.domain, clientOrigin);
 
+    const geo = this.resolveGeo(dto);
     const visitor = await prisma.visitor.upsert({
       where: {
         websiteId_anonymousId: {
@@ -374,9 +418,16 @@ export class TrackingService {
         deviceType: dto.deviceType || 'desktop',
         browser: dto.browser || 'Unknown',
         operatingSystem: dto.os || 'Unknown',
+        country: geo.country,
+        city: geo.city,
+        region: geo.region,
+        timezone: geo.timezone,
       },
       update: {
         lastSeenAt: new Date(),
+        ...(geo.country ? { country: geo.country } : {}),
+        ...(geo.city ? { city: geo.city } : {}),
+        ...(geo.timezone ? { timezone: geo.timezone } : {}),
       },
     });
 
@@ -403,6 +454,8 @@ export class TrackingService {
         deviceType: dto.deviceType || 'desktop',
         browser: dto.browser || 'Unknown',
         operatingSystem: dto.os || 'Unknown',
+        country: geo.country,
+        city: geo.city,
       },
       update: {
         lastActivityAt: now,

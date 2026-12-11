@@ -14,6 +14,8 @@ from app.models.intelligence import (
     BusinessInsightResponse,
     NotificationTemplateRequest,
     NotificationTemplateResponse,
+    AnalyticsCopilotRequest,
+    AnalyticsCopilotResponse,
 )
 
 router = APIRouter(prefix="/ai/intelligence", tags=["AI Intelligence Engine"])
@@ -59,3 +61,9 @@ async def generate_business_insights(request: BusinessInsightsRequest):
 async def generate_notification_template(request: NotificationTemplateRequest):
     """Phase 4: Generate multi-channel notification templates using Phase 3 AI engine."""
     return await intelligence_service.generate_notification_template(request)
+
+
+@router.post("/analytics-copilot", response_model=AnalyticsCopilotResponse)
+async def analytics_copilot(request: AnalyticsCopilotRequest):
+    """Advanced Analytics: Natural-language Q&A grounded in real telemetry snapshot."""
+    return await intelligence_service.ask_analytics_copilot(request)

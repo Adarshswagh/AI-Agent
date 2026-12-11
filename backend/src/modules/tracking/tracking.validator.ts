@@ -18,6 +18,10 @@ export const IngestionEventSchema = z.object({
   source: z.string().optional(),
   medium: z.string().optional(),
   campaign: z.string().optional(),
+  country: z.string().max(100).optional(),
+  city: z.string().max(100).optional(),
+  region: z.string().max(100).optional(),
+  timezone: z.string().max(100).optional(),
 });
 
 export const BatchIngestionSchema = z.object({
@@ -36,6 +40,10 @@ export const SessionStartSchema = z.object({
   deviceType: z.string().optional(),
   browser: z.string().optional(),
   os: z.string().optional(),
+  country: z.string().max(100).optional(),
+  city: z.string().max(100).optional(),
+  region: z.string().max(100).optional(),
+  timezone: z.string().max(100).optional(),
   timestamp: z.string().optional(),
 });
 

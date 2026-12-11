@@ -271,4 +271,30 @@ Endpoints:
 
 
 code live :
-![alt text](image.png)
+    # 1. Project folder madhe ja ani latest code pull kara
+git pull origin main
+
+# 2. Tracking SDK (optional - already built backend/public/sdk.js push kela aahe, pan verify sathi):
+cd tracking-sdk
+npm install
+npm run build
+cp dist/webpilot.iife.js ../backend/public/sdk.js
+cp dist/webpilot.iife.js.map ../backend/public/webpilot.iife.js.map
+
+# 3. Backend: dependencies, Prisma schema sync, Prisma client & TypeScript build
+cd ../backend
+npm install
+npx prisma generate
+npx prisma db push
+npm run build
+
+# 4. Frontend: dependencies & production build
+cd ../frontend
+npm install
+npm run build
+
+# 5. AI Services (Python FastAPI): dependencies check (navin package add kele nahiye, pan safe check)
+cd ../ai-services
+source .venv/bin/activate
+pip install -r requirements.txt
+deactivate

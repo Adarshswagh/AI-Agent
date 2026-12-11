@@ -1,151 +1,51 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database';
+import {
+  AnalyticsFilter,
+  getDateFilter,
+  getPreviousDateFilter,
+  getTargetWebsiteIds,
+  buildSessionWhere,
+  extractPathname,
+  matchesUrlPattern,
+  computePercentDelta,
+  getConfiguredConversionEvents,
+} from './analytics-helpers';
 
-export interface AnalyticsFilter {
-  websiteId?: string;
-  organizationId: string;
-  range?: 'today' | 'yesterday' | '7d' | '30d' | '90d' | 'custom';
-  startDate?: string;
-  endDate?: string;
-  deviceType?: string;
-  source?: string;
-  visitorType?: 'new' | 'returning' | 'all';
-  eventName?: string;
-  visitorId?: string;
-}
+export type { AnalyticsFilter };
 
 export class AnalyticsService {
-  private getDateFilter(range?: string, start?: string, end?: string): { from: Date; to: Date } {
-    const to = end ? new Date(end) : new Date();
-    if (end && end.length === 10) {
-      to.setHours(23, 59, 59, 999);
-    }
-    let from = new Date();
+  private getDateFilter = getDateFilter;
+  private getTargetWebsiteIds = getTargetWebsiteIds;
+  private buildSessionWhere = buildSessionWhere;
+  private extractPathname = extractPathname;
 
-    if (range === 'today') {
-      from = new Date();
-      from.setHours(0, 0, 0, 0);
-    } else if (range === 'yesterday') {
-      from = new Date();
-      from.setDate(from.getDate() - 1);
-      from.setHours(0, 0, 0, 0);
-      to.setDate(to.getDate() - 1);
-      to.setHours(23, 59, 59, 999);
-    } else if (range === '7d') {
-      from.setDate(from.getDate() - 7);
-    } else if (range === '90d') {
-      from.setDate(from.getDate() - 90);
-    } else if (range === 'custom' && start) {
-      from = new Date(start);
-      if (start.length === 10) {
-        from.setHours(0, 0, 0, 0);
-      }
-    } else {
-      from.setDate(from.getDate() - 30);
-    }
-
-    return { from, to };
-  }
-
-  private async getTargetWebsiteIds(filter: AnalyticsFilter): Promise<string[]> {
-    if (!filter.organizationId) {
-      return [];
-    }
-    if (filter.websiteId) {
-      const site = await prisma.website.findFirst({
-        where: {
-          id: filter.websiteId,
-          organizationId: filter.organizationId,
-        },
-        select: { id: true },
-      });
-      return site ? [site.id] : [];
-    }
-    const sites = await prisma.website.findMany({
-      where: { organizationId: filter.organizationId },
-      select: { id: true },
-    });
-    return sites.map((s) => s.id);
-  }
-
-  private buildSessionWhere(
-    websiteIds: string[],
-    from: Date,
-    to: Date,
-    filter: AnalyticsFilter
-  ): Prisma.SessionWhereInput {
-    const where: Prisma.SessionWhereInput = {
-      websiteId: { in: websiteIds },
-      startedAt: { gte: from, lte: to },
-    };
-
-    if (filter.deviceType && filter.deviceType !== 'all') {
-      where.deviceType = { equals: filter.deviceType, mode: 'insensitive' };
-    }
-    if (filter.source && filter.source !== 'all') {
-      where.source = { equals: filter.source, mode: 'insensitive' };
-    }
-    if (filter.visitorType === 'new') {
-      where.visitor = { firstSeenAt: { gte: from, lte: to } };
-    } else if (filter.visitorType === 'returning') {
-      where.visitor = { firstSeenAt: { lt: from } };
-    }
-    if (filter.visitorId) {
-      where.visitor = {
-        ...(where.visitor as Prisma.VisitorWhereInput | undefined),
-        anonymousId: filter.visitorId,
-      };
-    }
-
-    return where;
-  }
-
-  private extractPathname(rawUrl: string | null | undefined): string {
-    if (!rawUrl) return '/';
-    try {
-      const u = new URL(rawUrl);
-      return u.pathname || '/';
-    } catch {
-      return rawUrl.split('?')[0] || '/';
-    }
-  }
-
-  /**
-   * 1. Overview Metrics (from real filtered PostgreSQL sessions, pageviews & visitors)
-   */
-  async getOverview(filter: AnalyticsFilter) {
-    const websiteIds = await this.getTargetWebsiteIds(filter);
-    const { from, to } = this.getDateFilter(filter.range, filter.startDate, filter.endDate);
-
-    if (websiteIds.length === 0) {
-      return {
-        totalVisitors: 0,
-        uniqueVisitors: 0,
-        newVisitors: 0,
-        returningVisitors: 0,
-        totalSessions: 0,
-        totalPageViews: 0,
-        bounceRate: 0,
-        bounceDefinition: 'Percentage of sessions with 1 or fewer page views',
-        avgSessionDuration: 0,
-        pagesPerSession: 0,
-        from,
-        to,
-      };
-    }
-
+  private async computePeriodSummary(websiteIds: string[], from: Date, to: Date, filter: AnalyticsFilter) {
     const sessionWhere = this.buildSessionWhere(websiteIds, from, to, filter);
+    const targetConversionEvents = await getConfiguredConversionEvents(websiteIds);
 
-    const matchingSessions = await prisma.session.findMany({
-      where: sessionWhere,
-      select: {
-        visitorId: true,
-        isBounce: true,
-        durationSeconds: true,
-        pageViewCount: true,
-        visitor: { select: { firstSeenAt: true } },
-      },
-    });
+    const [matchingSessions, conversionEvents] = await Promise.all([
+      prisma.session.findMany({
+        where: sessionWhere,
+        select: {
+          id: true,
+          visitorId: true,
+          isBounce: true,
+          durationSeconds: true,
+          pageViewCount: true,
+          visitor: { select: { firstSeenAt: true } },
+        },
+      }),
+      prisma.trackingEvent.findMany({
+        where: {
+          websiteId: { in: websiteIds },
+          timestamp: { gte: from, lte: to },
+          eventName: { in: targetConversionEvents },
+          session: sessionWhere,
+        },
+        select: { sessionId: true, visitorId: true },
+      }),
+    ]);
 
     const totalSessions = matchingSessions.length;
     const uniqueVisitorSet = new Set<string>();
@@ -164,7 +64,6 @@ export class AnalyticsService {
       totalPageViews += s.pageViewCount || 0;
     }
 
-    // If no session filters are narrowed, also verify totalPageViews directly from PageView table
     if (!filter.deviceType && !filter.source && (!filter.visitorType || filter.visitorType === 'all')) {
       totalPageViews = await prisma.pageView.count({
         where: {
@@ -174,24 +73,93 @@ export class AnalyticsService {
       });
     }
 
+    const convertedSessions = new Set(conversionEvents.map((e) => e.sessionId || e.visitorId)).size;
     const uniqueVisitorsCount = uniqueVisitorSet.size;
     const newVisitorsCount = newVisitorSet.size;
     const returningVisitors = Math.max(0, uniqueVisitorsCount - newVisitorsCount);
     const bounceRate = totalSessions > 0 ? Math.round((bounceSessionsCount / totalSessions) * 100) : 0;
     const avgDurationSec = totalSessions > 0 ? Math.round(totalDuration / totalSessions) : 0;
     const pagesPerSession = totalSessions > 0 ? Number((totalPageViews / totalSessions).toFixed(1)) : 0;
+    const conversionRate = totalSessions > 0 ? Number(((convertedSessions / totalSessions) * 100).toFixed(1)) : 0;
 
     return {
-      totalVisitors: uniqueVisitorsCount,
-      uniqueVisitors: uniqueVisitorsCount,
-      newVisitors: newVisitorsCount,
+      uniqueVisitorsCount,
+      newVisitorsCount,
       returningVisitors,
       totalSessions,
       totalPageViews,
       bounceRate,
-      bounceDefinition: 'Percentage of sessions with 1 or fewer page views',
-      avgSessionDuration: avgDurationSec,
+      avgDurationSec,
       pagesPerSession,
+      totalConversions: conversionEvents.length,
+      convertedSessions,
+      conversionRate,
+    };
+  }
+
+  /**
+   * 1. Overview Metrics with Period-over-Period Comparison & Conversion Rate
+   */
+  async getOverview(filter: AnalyticsFilter) {
+    const websiteIds = await this.getTargetWebsiteIds(filter);
+    const { from, to } = this.getDateFilter(filter.range, filter.startDate, filter.endDate);
+
+    if (websiteIds.length === 0) {
+      return {
+        totalVisitors: 0,
+        uniqueVisitors: 0,
+        newVisitors: 0,
+        returningVisitors: 0,
+        totalSessions: 0,
+        totalPageViews: 0,
+        bounceRate: 0,
+        bounceDefinition: 'Percentage of sessions with 1 or fewer page views',
+        avgSessionDuration: 0,
+        pagesPerSession: 0,
+        totalConversions: 0,
+        conversionRate: 0,
+        deltas: {
+          uniqueVisitors: 0,
+          totalSessions: 0,
+          totalPageViews: 0,
+          bounceRate: 0,
+          avgSessionDuration: 0,
+          totalConversions: 0,
+          conversionRate: 0,
+        },
+        from,
+        to,
+      };
+    }
+
+    const { prevFrom, prevTo } = getPreviousDateFilter(from, to);
+    const [current, prev] = await Promise.all([
+      this.computePeriodSummary(websiteIds, from, to, filter),
+      this.computePeriodSummary(websiteIds, prevFrom, prevTo, filter),
+    ]);
+
+    return {
+      totalVisitors: current.uniqueVisitorsCount,
+      uniqueVisitors: current.uniqueVisitorsCount,
+      newVisitors: current.newVisitorsCount,
+      returningVisitors: current.returningVisitors,
+      totalSessions: current.totalSessions,
+      totalPageViews: current.totalPageViews,
+      bounceRate: current.bounceRate,
+      bounceDefinition: 'Percentage of sessions with 1 or fewer page views',
+      avgSessionDuration: current.avgDurationSec,
+      pagesPerSession: current.pagesPerSession,
+      totalConversions: current.totalConversions,
+      conversionRate: current.conversionRate,
+      deltas: {
+        uniqueVisitors: computePercentDelta(current.uniqueVisitorsCount, prev.uniqueVisitorsCount),
+        totalSessions: computePercentDelta(current.totalSessions, prev.totalSessions),
+        totalPageViews: computePercentDelta(current.totalPageViews, prev.totalPageViews),
+        bounceRate: current.bounceRate - prev.bounceRate,
+        avgSessionDuration: computePercentDelta(current.avgDurationSec, prev.avgDurationSec),
+        totalConversions: computePercentDelta(current.totalConversions, prev.totalConversions),
+        conversionRate: Number((current.conversionRate - prev.conversionRate).toFixed(1)),
+      },
       from,
       to,
     };
@@ -244,30 +212,45 @@ export class AnalyticsService {
   }
 
   /**
-   * 3. Top Sources (with real bounce rate & UTM campaigns)
+   * 3. Top Sources (with real bounce rate, conversions & conversionRate)
    */
   async getSources(filter: AnalyticsFilter) {
     const websiteIds = await this.getTargetWebsiteIds(filter);
     if (websiteIds.length === 0) return [];
     const { from, to } = this.getDateFilter(filter.range, filter.startDate, filter.endDate);
     const sessionWhere = this.buildSessionWhere(websiteIds, from, to, filter);
+    const targetConversionEvents = await getConfiguredConversionEvents(websiteIds);
 
-    const sessions = await prisma.session.findMany({
-      where: sessionWhere,
-      select: {
-        source: true,
-        medium: true,
-        campaign: true,
-        isBounce: true,
-      },
-    });
+    const [sessions, conversionEvents] = await Promise.all([
+      prisma.session.findMany({
+        where: sessionWhere,
+        select: {
+          id: true,
+          source: true,
+          medium: true,
+          campaign: true,
+          isBounce: true,
+        },
+      }),
+      prisma.trackingEvent.findMany({
+        where: {
+          websiteId: { in: websiteIds },
+          timestamp: { gte: from, lte: to },
+          eventName: { in: targetConversionEvents },
+          session: sessionWhere,
+        },
+        select: { sessionId: true },
+      }),
+    ]);
 
-    const sourceMap: Record<string, { sessions: number; bounces: number }> = {};
+    const convertedSessionIds = new Set(conversionEvents.map((e) => e.sessionId).filter(Boolean));
+    const sourceMap: Record<string, { sessions: number; bounces: number; conversions: number }> = {};
     sessions.forEach((s) => {
       const src = (s.source || 'direct').toLowerCase();
-      if (!sourceMap[src]) sourceMap[src] = { sessions: 0, bounces: 0 };
+      if (!sourceMap[src]) sourceMap[src] = { sessions: 0, bounces: 0, conversions: 0 };
       sourceMap[src].sessions += 1;
       if (s.isBounce) sourceMap[src].bounces += 1;
+      if (convertedSessionIds.has(s.id)) sourceMap[src].conversions += 1;
     });
 
     const total = sessions.length || 1;
@@ -277,6 +260,8 @@ export class AnalyticsService {
         name: name.charAt(0).toUpperCase() + name.slice(1),
         sessions: stat.sessions,
         bounceRate: Math.round((stat.bounces / stat.sessions) * 100),
+        conversions: stat.conversions,
+        conversionRate: Number(((stat.conversions / stat.sessions) * 100).toFixed(1)),
         percentage: Math.round((stat.sessions / total) * 100),
       }))
       .sort((a, b) => b.sessions - a.sessions);
@@ -592,7 +577,7 @@ export class AnalyticsService {
   }
 
   /**
-   * 7. Configurable Funnel & Conversion Analysis
+   * 7. Configurable Funnel & Conversion Analysis (supports custom URL+Event funnels & smart fallback)
    */
   async getFunnel(filter: AnalyticsFilter) {
     const websiteIds = await this.getTargetWebsiteIds(filter);
@@ -606,73 +591,144 @@ export class AnalyticsService {
     }
     const { from, to } = this.getDateFilter(filter.range, filter.startDate, filter.endDate);
     const sessionWhere = this.buildSessionWhere(websiteIds, from, to, filter);
+    const targetConversionEvents = await getConfiguredConversionEvents(websiteIds);
 
-    const customConversionGoals = await prisma.eventDefinition.findMany({
+    // Check if a custom AnalyticsFunnel is requested or set as default
+    interface FunnelStepDef {
+      order?: number;
+      label: string;
+      matchType: 'EVENT' | 'URL_PATH' | 'EVENT_OR_URL';
+      eventName?: string;
+      urlPattern?: string;
+    }
+    let customSteps: FunnelStepDef[] | null = null;
+
+    if (filter.funnelId) {
+      const saved = await prisma.analyticsFunnel.findFirst({
+        where: { id: filter.funnelId, organizationId: filter.organizationId },
+      });
+      if (saved && Array.isArray(saved.stepsJson)) {
+        customSteps = saved.stepsJson as unknown as FunnelStepDef[];
+      }
+    } else if (filter.websiteId) {
+      const defaultFunnel = await prisma.analyticsFunnel.findFirst({
+        where: { websiteId: filter.websiteId, organizationId: filter.organizationId, isDefault: true },
+      });
+      if (defaultFunnel && Array.isArray(defaultFunnel.stepsJson)) {
+        customSteps = defaultFunnel.stepsJson as unknown as FunnelStepDef[];
+      }
+    }
+
+    const events = await prisma.trackingEvent.findMany({
       where: {
         websiteId: { in: websiteIds },
-        isConversion: true,
-        isActive: true,
+        timestamp: { gte: from, lte: to },
+        session: sessionWhere,
       },
-      select: { eventName: true },
+      select: {
+        sessionId: true,
+        visitorId: true,
+        eventName: true,
+        pageUrl: true,
+        timestamp: true,
+      },
+      orderBy: { timestamp: 'asc' },
     });
 
-    const configuredConversionEvents = customConversionGoals.map((g) => g.eventName);
-    const defaultConversionEvents = ['purchase', 'appointment_booked', 'signup_completed', 'form_submit'];
-    const targetConversionEvents =
-      configuredConversionEvents.length > 0 ? configuredConversionEvents : defaultConversionEvents;
+    // Group ordered events per session/visitor
+    const sessionEventsMap = new Map<string, typeof events>();
+    for (const ev of events) {
+      const key = ev.sessionId || ev.visitorId;
+      const list = sessionEventsMap.get(key) || [];
+      list.push(ev);
+      sessionEventsMap.set(key, list);
+    }
 
-    const baseWhere: Prisma.TrackingEventWhereInput = {
-      websiteId: { in: websiteIds },
-      timestamp: { gte: from, lte: to },
-      session: sessionWhere,
-    };
+    const stepsToEvaluate =
+      customSteps && customSteps.length > 0
+        ? customSteps
+        : [
+            {
+              label: 'Page View',
+              matchType: 'EVENT' as const,
+              eventName: 'page_view,view_page',
+            },
+            {
+              label: 'Product / Service / Project View',
+              matchType: 'EVENT_OR_URL' as const,
+              eventName: 'product_view,service_view,property_view,pricing_view',
+              urlPattern: '/projects*,/services*,/products*,/pricing*,/landingpage*',
+            },
+            {
+              label: 'Action / Enquiry Initiated',
+              matchType: 'EVENT_OR_URL' as const,
+              eventName: 'checkout_started,appointment_started,trial_started,form_interaction,cta_click',
+              urlPattern: '/contact*,/checkout*,/book*,/enquire*',
+            },
+            {
+              label:
+                targetConversionEvents.length > 0
+                  ? `Goal Conversion (${targetConversionEvents.slice(0, 2).join(', ')})`
+                  : 'Goal Conversion Completed',
+              matchType: 'EVENT' as const,
+              eventName: targetConversionEvents.join(','),
+            },
+          ];
 
-    const [pageViews, productViews, checkouts, conversions] = await Promise.all([
-      prisma.trackingEvent.count({
-        where: { ...baseWhere, eventName: { in: ['page_view', 'view_page'] } },
-      }),
-      prisma.trackingEvent.count({
-        where: {
-          ...baseWhere,
-          eventName: { in: ['product_view', 'service_view', 'property_view', 'pricing_view'] },
-        },
-      }),
-      prisma.trackingEvent.count({
-        where: {
-          ...baseWhere,
-          eventName: { in: ['checkout_started', 'appointment_started', 'trial_started', 'form_interaction'] },
-        },
-      }),
-      prisma.trackingEvent.count({
-        where: { ...baseWhere, eventName: { in: targetConversionEvents } },
-      }),
-    ]);
+    const stepCounts = stepsToEvaluate.map(() => 0);
 
-    const base = Math.max(pageViews, 1);
-    return [
-      { step: 'Page View', count: pageViews, percentage: pageViews > 0 ? 100 : 0, dropOff: 0 },
-      {
-        step: 'Product / Service View',
-        count: productViews,
-        percentage: Math.round((productViews / base) * 100),
-        dropOff: Math.max(0, pageViews - productViews),
-      },
-      {
-        step: 'Checkout / Action Initiated',
-        count: checkouts,
-        percentage: Math.round((checkouts / base) * 100),
-        dropOff: Math.max(0, productViews - checkouts),
-      },
-      {
-        step:
-          configuredConversionEvents.length > 0
-            ? `Conversions (${configuredConversionEvents.slice(0, 2).join(', ')})`
-            : 'Goal Conversion Completed',
-        count: conversions,
-        percentage: Math.round((conversions / base) * 100),
-        dropOff: Math.max(0, checkouts - conversions),
-      },
-    ];
+    for (const [, sessEvents] of sessionEventsMap) {
+      let cursorIdx = 0;
+      for (let sIdx = 0; sIdx < stepsToEvaluate.length; sIdx++) {
+        const step = stepsToEvaluate[sIdx];
+        const eventTargets = (step.eventName || '')
+          .split(',')
+          .map((x) => x.trim().toLowerCase())
+          .filter(Boolean);
+        const urlTargets = (step.urlPattern || '')
+          .split(',')
+          .map((x) => x.trim())
+          .filter(Boolean);
+
+        let matchedAt = -1;
+        for (let i = cursorIdx; i < sessEvents.length; i++) {
+          const ev = sessEvents[i];
+          const evName = ev.eventName.toLowerCase();
+          const path = this.extractPathname(ev.pageUrl);
+          const matchesEvent = eventTargets.length > 0 && eventTargets.includes(evName);
+          const matchesUrl =
+            evName === 'page_view' && urlTargets.some((pat) => matchesUrlPattern(path, pat));
+
+          const hit =
+            step.matchType === 'EVENT'
+              ? matchesEvent
+              : step.matchType === 'URL_PATH'
+                ? matchesUrl
+                : matchesEvent || matchesUrl;
+
+          if (hit) {
+            matchedAt = i;
+            break;
+          }
+        }
+
+        if (matchedAt === -1) break;
+        stepCounts[sIdx] += 1;
+        cursorIdx = matchedAt;
+      }
+    }
+
+    const base = Math.max(stepCounts[0] || 0, 1);
+    return stepsToEvaluate.map((st, idx) => {
+      const count = stepCounts[idx];
+      const prevCount = idx === 0 ? count : stepCounts[idx - 1];
+      return {
+        step: st.label,
+        count,
+        percentage: stepCounts[0] > 0 ? Math.round((count / base) * 100) : 0,
+        dropOff: idx === 0 ? 0 : Math.max(0, prevCount - count),
+      };
+    });
   }
 
   /**
